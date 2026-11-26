@@ -1,12 +1,12 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-26T19:44Z (hash: see git log) untrack egg-info
+Last checkpoint: 2026-11-26T19:45Z (hash: see git log) U2 [pre] tests written (red by design)
 ## Next action
-U2: write the four [pre] tests (red).
+U3: implement download.py (CandleClient w/ retry+rate limit, download_candles, write_series) + tests/unit/test_download.py with respx. [pre] tests are RED by design until U4-U6/U11.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
-- [ ] U2 [pre] tests written red: holdout-refuses, trials hash chain, screen hand-worked cost example (CSV), qa-never-mutates
+- [x] U2 [pre] tests written red: holdout-refuses, trials hash chain, screen hand-worked cost example (CSV), qa-never-mutates
 - [ ] U3 `download.py` + `test_download.py` (respx)
 - [ ] U4 `qa.py` + `test_qa.py`
 - [ ] U5 `manifest.py` (manifest, sha256, holdout seal/open, HoldoutSpent) + `test_manifest.py`
