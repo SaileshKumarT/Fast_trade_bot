@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (initial) — plan written
+Last checkpoint: 2026-11-26T19:44Z (hash: see git log) untrack egg-info
 ## Next action
-U2: write the four [pre] tests (red): test_holdout_refuses_open_without_spec_hash, test_trials_log_is_append_only_hash_chain, test_screen_cost_model_handworked_example (CSV fixture), test_qa_never_mutates_ohlc.
+U2: write the four [pre] tests (red).
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test

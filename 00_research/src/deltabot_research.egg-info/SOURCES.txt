@@ -1,7 +1,0 @@
-pyproject.toml
-src/deltabot/research/__init__.py
-src/deltabot_research.egg-info/PKG-INFO
-src/deltabot_research.egg-info/SOURCES.txt
-src/deltabot_research.egg-info/dependency_links.txt
-src/deltabot_research.egg-info/requires.txt
-src/deltabot_research.egg-info/top_level.txt
