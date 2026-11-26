@@ -1,0 +1,9 @@
+# Research-only configuration (U-Q4). Read ONLY by deltabot.research.config.
+# The production URL below must never appear in runtime Settings.
+history_base_url = "https://api.india.delta.exchange"   # production PUBLIC candles, read-only, no key
+demo_base_url = "https://cdn-ind.testnet.deltaex.org"    # demo public candles (overlap report)
+user_agent = "deltabot-research/0.1"
+max_weight_per_s = 10          # spec cap is 20 weight/s per IP; we stay at half
+candle_weight = 3
+request_timeout_s = 30
+max_retries = 8

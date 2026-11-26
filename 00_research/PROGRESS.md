@@ -2,10 +2,10 @@
 Status: IN_PROGRESS
 Last checkpoint: 2026-11-27 (initial) — plan written
 ## Next action
-U1: create `00_research/pyproject.toml`, package skeleton `src/deltabot/research/` (no `src/deltabot/__init__.py`), `tests/conftest.py`, `config/research.toml`, `research/config.py` + `test_research_reads_production_url_only_from_research_toml`.
+U2: write the four [pre] tests (red): test_holdout_refuses_open_without_spec_hash, test_trials_log_is_append_only_hash_chain, test_screen_cost_model_handworked_example (CSV fixture), test_qa_never_mutates_ohlc.
 
 ## Work units
-- [ ] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
+- [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
 - [ ] U2 [pre] tests written red: holdout-refuses, trials hash chain, screen hand-worked cost example (CSV), qa-never-mutates
 - [ ] U3 `download.py` + `test_download.py` (respx)
 - [ ] U4 `qa.py` + `test_qa.py`
@@ -27,5 +27,9 @@ U1: create `00_research/pyproject.toml`, package skeleton `src/deltabot/research
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 
 ## Requests for shared files (orchestrator merges at the end of the wave)
+- `constraints.txt`: add research deps (versions installed in this worktree's venv): pandas==3.1.1, numpy==2.5.5, pyarrow==26.0.1, scipy==1.18.1, httpx==0.29.0; test-only: respx==0.23.1, hypothesis==6.170.17, pytest==9.2.0, pytest-timeout==2.4.0.
+- `scripts/dev_install.ps1`: `pip install --no-deps -e 00_research` (distribution `deltabot-research`).
+- root `pyproject.toml`: allow pandas/numpy/pyarrow/scipy imports in `deltabot.research` (and `backtest`); import-linter contract "only backtest may import research"; register markers `stat`, `pre` (00_research/pyproject.toml carries a local copy of the pytest config until merge; delete it then).
+- `.gitignore`: already ignores `data/` (OK). Nothing else needed.
 
 ## Questions / blockers for the user or the judge

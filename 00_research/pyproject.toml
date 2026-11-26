@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deltabot-research"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["pandas", "numpy", "pyarrow", "httpx", "scipy"]
+
+[project.optional-dependencies]
+test = ["pytest", "hypothesis", "respx", "pytest-timeout"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = true
+
+[tool.deltabot]
+depends_on = []   # TODO(merge): add "foundation", "domain", "portfolio" when the local adapters are switched
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib --strict-markers -m 'not stat and not slow'"
+testpaths = ["tests"]
+timeout = 60
+markers = [
+  "unit", "property", "contract", "component", "integration", "replay",
+  "chaos", "stat", "slow", "live_demo",
+  "ref(x): trace to a reference row",
+  "inv(x): invariant id",
+  "pending_fixture(until): allowed skip until milestone",
+  "pre: written before the implementation",
+]

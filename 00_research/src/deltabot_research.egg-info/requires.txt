@@ -1,0 +1,11 @@
+pandas
+numpy
+pyarrow
+httpx
+scipy
+
+[test]
+pytest
+hypothesis
+respx
+pytest-timeout
