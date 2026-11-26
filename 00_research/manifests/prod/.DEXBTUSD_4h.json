@@ -1,0 +1,23 @@
+{
+  "end": 1779739200,
+  "qa_summary": {
+    "dup_ts": 0,
+    "flagged_rows": 1,
+    "gap_before": 0,
+    "index_divergence": 0,
+    "jump_8sigma": 1,
+    "missing_bars": 0,
+    "missing_first": [],
+    "nan_price": 0,
+    "ohlc_high_violation": 0,
+    "ohlc_low_violation": 0,
+    "rows": 5338,
+    "zero_volume": 0
+  },
+  "res": "4h",
+  "rows": 5338,
+  "series": ".DEXBTUSD",
+  "sha256": "d5079d946c3369ae66484606795ec11d76c5ff5665e7eb8cc0987e9caa19a755",
+  "source": "prod",
+  "start": 1702886400
+}

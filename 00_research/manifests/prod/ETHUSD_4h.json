@@ -1,0 +1,23 @@
+{
+  "end": 1779739200,
+  "qa_summary": {
+    "dup_ts": 0,
+    "flagged_rows": 64,
+    "gap_before": 0,
+    "index_divergence": 51,
+    "jump_8sigma": 4,
+    "missing_bars": 0,
+    "missing_first": [],
+    "nan_price": 0,
+    "ohlc_high_violation": 0,
+    "ohlc_low_violation": 0,
+    "rows": 5038,
+    "zero_volume": 42
+  },
+  "res": "4h",
+  "rows": 5038,
+  "series": "ETHUSD",
+  "sha256": "0e3c5701d0e46eb00b8d778f613a9d7c6b9594ec3518d61be34968118c7e6b18",
+  "source": "prod",
+  "start": 1707206400
+}

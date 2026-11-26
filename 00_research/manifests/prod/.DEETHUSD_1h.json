@@ -1,0 +1,23 @@
+{
+  "end": 1779750000,
+  "qa_summary": {
+    "dup_ts": 8,
+    "flagged_rows": 22,
+    "gap_before": 0,
+    "index_divergence": 0,
+    "jump_8sigma": 14,
+    "missing_bars": 0,
+    "missing_first": [],
+    "nan_price": 0,
+    "ohlc_high_violation": 0,
+    "ohlc_low_violation": 0,
+    "rows": 21354,
+    "zero_volume": 0
+  },
+  "res": "1h",
+  "rows": 21354,
+  "series": ".DEETHUSD",
+  "sha256": "ae2a252c560936792f761c6d13dcd44ecd669309c8f25e2e087a21eb97bb5cb0",
+  "source": "prod",
+  "start": 1702893600
+}
