@@ -173,11 +173,13 @@ def _pct(covered: int, total: int) -> float:
     return 100.0 if total == 0 else round(100.0 * covered / total, 2)
 
 
-def _coverage(cov_json: Mapping[str, Any]) -> dict[str, dict[str, float]]:
+def _coverage(cov_json: Mapping[str, Any], package: str) -> dict[str, dict[str, float]]:
+    """Per-module line/branch % for ``deltabot.<package>`` only (other packages are not this step's)."""
+    prefix = f"deltabot.{package}"
     out: dict[str, dict[str, float]] = {}
     for path, info in cov_json.get("files", {}).items():
         mod = _module_of(path)
-        if mod is None:
+        if mod is None or not (mod == prefix or mod.startswith(prefix + ".")):
             continue
         s = info["summary"]
         out[mod] = {
@@ -346,9 +348,15 @@ def run_gate(
         _timed(ctx, "mypy", lambda: _tool(ctx, [sys.executable, "-m", "mypy", "--strict", *mypy_paths]))
         _timed(ctx, "lint-imports", lambda: _tool(ctx, [_exe("lint-imports")]))
 
-        tests, rc, cov_path = _run_tests(ctx, step_dir / "tests", "step", cov=True)
-        _timed(ctx, "tests", lambda: (rc == 0 and bool(tests), f"pytest exit {rc}, {len(tests)} tests"))
-        cov = _coverage(json.loads(cov_path.read_text(encoding="utf-8"))) if cov_path else {}
+        box: dict[str, tuple[list[TestInfo], int, Path | None]] = {}
+
+        def step_tests() -> tuple[bool, str]:
+            box["step"] = found, code, _ = _run_tests(ctx, step_dir / "tests", "step", cov=True)
+            return code == 0 and bool(found), f"pytest exit {code}, {len(found)} tests"
+
+        _timed(ctx, "tests", step_tests)
+        tests, _, cov_path = box["step"]
+        cov = _coverage(json.loads(cov_path.read_text(encoding="utf-8")), package) if cov_path else {}
         cov_problems = _coverage_problems(cov, cfg) if cov else ["no coverage report"]
         _timed(ctx, "coverage", lambda: (not cov_problems, "; ".join(cov_problems) or "thresholds met"))
         mutation, mut_result = _mutation(ctx, skip_mutation)
@@ -366,10 +374,15 @@ def run_gate(
             lambda: (not skips, "; ".join(skips) or "no quarantined protected test"),
         )
 
-        kit_tests, kit_rc, _ = _run_tests(ctx, root / "testkit" / "tests", "testkit", cov=False)
-        kit_counts = _counts(kit_tests)["all"]
-        kit_ok = kit_rc == 0 and kit_counts["failed"] == 0 and kit_counts["total"] > 0
-        _timed(ctx, "testkit-self-test", lambda: (kit_ok, f"pytest exit {kit_rc}, {kit_counts}"))
+        def kit_tests() -> tuple[bool, str]:
+            box["kit"] = found, code, _ = _run_tests(ctx, root / "testkit" / "tests", "testkit", cov=False)
+            counts = _counts(found)["all"]
+            return code == 0 and counts["failed"] == 0 and counts[
+                "total"
+            ] > 0, f"pytest exit {code}, {counts}"
+
+        kit_ok = _timed(ctx, "testkit-self-test", kit_tests).ok
+        kit_counts = _counts(box["kit"][0])["all"]
         total_s = round((clock.monotonic_ns() - t_start) / 1e9, 3)
 
     pending = [t for t in tests if "pending_fixture" in t.markers]
@@ -402,9 +415,13 @@ def run_gate(
         "red_flags": ctx.red_flags,
         "testkit_self_test": {"ok": kit_ok, **{k: v for k, v in kit_counts.items()}},
     }
+    return _write_artifact(root, f"{step}_{stamp}.json", artifact)
+
+
+def _write_artifact(root: Path, name: str, artifact: Mapping[str, Any]) -> Path:
     out_dir = root / "reports" / "gates"
     out_dir.mkdir(parents=True, exist_ok=True)
-    final = out_dir / f"{step}_{stamp}.json"
+    final = out_dir / name
     tmp = final.with_suffix(".tmp")
     tmp.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     tmp.replace(final)

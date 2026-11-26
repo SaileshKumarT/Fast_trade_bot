@@ -98,7 +98,13 @@ COVERAGE = {
     "files": {
         "01_foundation/src/deltabot/foundation/numbers.py": {
             "summary": {"num_statements": 10, "covered_lines": 10, "num_branches": 4, "covered_branches": 4}
-        }
+        },
+        r"testkit\src\deltabot\testkit\clocks.py": {  # another package: ignored
+            "summary": {"num_statements": 10, "covered_lines": 1, "num_branches": 4, "covered_branches": 0}
+        },
+        "01_foundation/src/deltabot/foundation/io.py": {
+            "summary": {"num_statements": 100, "covered_lines": 86, "num_branches": 0, "covered_branches": 0}
+        },
     }
 }
 
@@ -160,6 +166,8 @@ def test_gate_artifact_has_required_fields(tmp_path: Path) -> None:
     assert data["counts_by_marker"]["property"] == {"total": 1, "passed": 1, "failed": 0, "skipped": 0}
     assert data["counts_by_marker"]["unit"]["total"] == 3
     assert data["coverage"]["deltabot.foundation.numbers"]["line"] == 100.0
+    assert set(data["coverage"]) == {"deltabot.foundation.numbers", "deltabot.foundation.io"}
+    assert not any(c["name"] == "coverage" and not c["ok"] for c in data["checks"])  # io needs only 85% line
     assert data["performance"]["slowest_tests"][0]["nodeid"] == "t::b"
     assert {c["name"] for c in data["checks"]} >= {
         "ruff",
