@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (hash: see git log) U8+U9 demo download, overlap report, holdout sealed (cutoff 2026-05-26), R1.json
+Last checkpoint: 2026-11-27 (hash: see git log) U10 HYPOTHESIS.md committed before any trial
 ## Next action
-U10: write HYPOTHESIS.md and commit it before any trial.
+U11: screen.py (indicators, signals, CostModel/price_trade matching tests/fixtures/screen_cost_handworked.csv, run_screen) + tests/unit/test_screen.py named tests.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -14,7 +14,7 @@ U10: write HYPOTHESIS.md and commit it before any trial.
 - [x] U7 download production series (8 series × 1h/4h, funding 1h), one checkpoint per series (manifests committed, data not)
 - [x] U8 download demo series for the overlap; `reports/R1_demo_vs_prod.md` + `test_overlap_report_metrics`
 - [x] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
-- [ ] U10 `HYPOTHESIS.md` committed (before trial 1)
+- [x] U10 `HYPOTHESIS.md` committed (before trial 1)
 - [ ] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
 - [ ] U12 look-ahead suite + leak lint + timestamp audits
 - [ ] U13 `S1_SPEC.md` frozen + `test_spec.py` + `reports/R3.json` (R3 gate)
@@ -23,6 +23,8 @@ U10: write HYPOTHESIS.md and commit it before any trial.
 - [ ] U16 preliminary R2: walk-forward on non-holdout data, trial log, `reports/R2_preliminary.md`; then BLOCKED (final R2 needs shared 02/08 definitions + 16 parity; holdout stays sealed)
 
 ## Decisions made (and why)
+- Grid pre-registered in HYPOTHESIS.md: N {24,48,96} x trail k {2.5,3.0,3.5} = 9 variants (2 params, within the <=3x3 cap) to keep N small for the DSR.
+- Fills are priced on MARK bars too (prod traded book is thin/divergent; demo traded book is synthetic).
 - Data coverage (prod, as far back as the API serves; requested from 2023-01-01): MARK:BTCUSD/FUNDING:BTCUSD from 2023-12-18, BTCUSD from 2023-12-29, ETH series from 2024-02-05/06; end 2026-11-26 (fixed). Holdout = bars opening >= 2026-05-26 00:00 UTC (last 6 months), sealed in manifests/holdout_seal.json for prod AND demo.
 - Overlap (in-sample, 1772 bars 2026-03-13..2026-05-25): traded BTCUSD corr 0.121, ETHUSD 0.003 (demo traded book is synthetic); MARK corr 0.963/0.966 -> rule FAILS for traded => S1 signals use MARK:BTCUSD / MARK:ETHUSD (rule's prescribed fallback). MARK itself also misses the 0.99 bar (see Questions).
 - QA: prod BTCUSD 1h has 849 zero-volume bars and 511 bars >1% from index (thin early book); another reason to signal on MARK. Flags are never cleaned.
