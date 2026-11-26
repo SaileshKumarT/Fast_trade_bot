@@ -363,7 +363,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return int(args.fn(args))
+    from .exchange import DeltaError
+
+    try:
+        return int(args.fn(args))
+    except DeltaError as e:
+        if e.code == "ip_not_whitelisted_for_api_key":
+            ip = e.body.get("error", {}).get("context", {}).get("client_ip") if isinstance(e.body, dict) else None
+            _out(f"FATAL: this machine's IP ({ip}) is not whitelisted for the demo API key.")
+            _out("Add it at https://demo.delta.exchange -> Account -> API Keys, then rerun.")
+            return 2
+        _out(f"FATAL: exchange error {e.code} (HTTP {e.http_status})")
+        return 1
 
 
 if __name__ == "__main__":  # pragma: no cover
