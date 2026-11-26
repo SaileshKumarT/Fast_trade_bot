@@ -34,3 +34,8 @@ def _default(o: Any) -> Any:
 def canonical_json(obj: Any) -> bytes:
     """TODO(merge): deltabot.foundation.numbers.canonical_json (G10)."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=_default, ensure_ascii=False).encode()
+
+
+def monotonic_s() -> float:
+    """TODO(merge): deltabot.foundation.clock.Clock.monotonic."""
+    return time.monotonic()
