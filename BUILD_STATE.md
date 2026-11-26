@@ -30,7 +30,7 @@ Protocol: see `BUILD_PROTOCOL.md`. Build order: see the parallelism graph in the
 | Step | Branch | Worktree | Status | Last known commit | Notes |
 |---|---|---|---|---|---|
 | 01_foundation | `step/01_foundation` | `D:\projects\trading_bot_wt\01_foundation` | IN_PROGRESS | — | `git init` was already done in wave 0 |
-| 00_research | `step/00_research` | `D:\projects\trading_bot_wt\00_research` | IN_PROGRESS | — | R1 data, then R3 frozen spec; R2 verdict due before M5 |
+| 00_research | `step/00_research` | `D:\projects\trading_bot_wt\00_research` | BLOCKED (planned: waits on 02/08/16) | 2930809 | R1 + R3 done; preliminary R2 = FAIL (no edge, t=0.04, 151 OOS trades); holdout sealed; judge scope review pending (J§3.4) |
 
 ## Shared-file owners, wave 1
 
