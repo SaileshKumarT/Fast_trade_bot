@@ -163,3 +163,10 @@ def test_dumps_loads_roundtrip(obj: Any) -> None:
     _check_leaf_roundtrip(obj, json_loads(json_dumps_compact(obj)))
     once = canonical_json(obj)
     assert canonical_json(json_loads(once)) == once  # canonical bytes are a fixed point
+
+
+def test_json_dumps_compact_refuses_float_nan_and_inf() -> None:
+    for bad in (float("nan"), float("inf"), -float("inf")):
+        with pytest.raises(ValueError):
+            json_dumps_compact({"x": bad})
+    assert json_dumps_compact({"x": 1.5}) == '{"x":1.5}'  # finite floats pass (callers should not send them)

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from deltabot.testkit import gate
-from deltabot.testkit.gate import GateRefused, Proc, TestInfo, run_gate, scan_protected_skips
+from deltabot.testkit.gate import GateRefused, Proc, TestInfo, run_gate, scan_protected_skips, score_dump
 
 pytestmark = pytest.mark.unit
 
@@ -109,10 +109,25 @@ COVERAGE = {
 }
 
 
+def _dump_line(outcome: str | None, worker: str = "normal", line: int = 5) -> str:
+    mutation = {"operator_name": "core/X", "start_pos": [line, 4], "end_pos": [line, 5]}
+    item = {"job_id": "j", "mutations": [mutation]}
+    result = None if outcome == "pending" else {"worker_outcome": worker, "test_outcome": outcome}
+    return json.dumps([item, result])
+
+
+DUMP = "\n".join(
+    [_dump_line("killed")] * 18
+    + [_dump_line("incompetent"), _dump_line(None, "abnormal"), _dump_line("survived", line=9)]
+    + [_dump_line(None, "skipped")] * 5
+)
+
+
 class FakeRunner:
     def __init__(self, testkit_results: list[dict[str, object]] | None = None) -> None:
         self.calls: list[list[str]] = []
         self.testkit_results = TESTKIT_RESULTS if testkit_results is None else testkit_results
+        self.dump = DUMP
 
     def __call__(self, cmd: Sequence[str], *, cwd: Path, env: Mapping[str, str]) -> Proc:
         self.calls.append(list(cmd))
@@ -130,8 +145,8 @@ class FakeRunner:
             assert env.get("HYPOTHESIS_PROFILE") == "gate"
             assert env.get("DELTABOT_GATE") == "1"
             return Proc(0, "3 passed")
-        if "cosmic_ray" in " ".join(cmd) or "cosmic-ray" in " ".join(cmd):
-            return Proc(0, "")
+        if "dump" in cmd:
+            return Proc(0, self.dump)
         return Proc(0, "ok")
 
 
@@ -249,3 +264,33 @@ def test_gate_unknown_step_is_refused(tmp_path: Path) -> None:
     root = _fake_repo(tmp_path)
     with pytest.raises(GateRefused, match="step"):
         run_gate("42", root=root, runner=FakeRunner())
+
+
+def test_score_dump_counts() -> None:
+    stats = score_dump("cosmic-ray noise\n" + DUMP)
+    assert stats == {
+        "score": 95.24,  # 20 killed / 21 scored; skipped (equivalent) excluded
+        "killed": 20,
+        "survived": 1,
+        "skipped_equivalent": 5,
+        "survivors": ["9:4 core/X"],
+    }
+    assert "error" in score_dump(DUMP + "\n" + _dump_line("pending"))
+    assert "error" in score_dump(_dump_line(None, "exception"))
+    assert score_dump("")["error"].endswith("0 scored mutants")
+
+
+def test_gate_mutation_pass_and_fail(tmp_path: Path) -> None:
+    root = _fake_repo(tmp_path)
+    runner = FakeRunner(testkit_results=TESTKIT_RESULTS[:1])
+    data = json.loads(run_gate("01", root=root, runner=runner).read_text(encoding="utf-8"))
+    assert data["mutation"]["deltabot.foundation.numbers"]["score"] == 95.24
+    assert data["passed"] is True, data["red_flags"]
+    cr_cmds = [c for c in runner.calls if any("cosmic" in str(x) or "mutation_filter" in str(x) for x in c)]
+    assert [c[1] if "cosmic" in c[0] else "filter" for c in cr_cmds] == ["init", "filter", "exec", "dump"]
+    for gen in root.glob("reports/gates/*.json"):
+        gen.unlink()  # the artifact is untracked; remove it so the next run sees a clean tree
+    runner.dump = "\n".join([_dump_line("killed")] * 8 + [_dump_line("survived")] * 2)
+    data = json.loads(run_gate("01", root=root, runner=runner).read_text(encoding="utf-8"))
+    assert data["passed"] is False
+    assert any("score 80.0% < 90.0%" in f for f in data["red_flags"])

@@ -140,3 +140,7 @@ source_modules = [
     "deltabot.foundation.logging_setup",
 ]
 forbidden_modules = ["dotenv"]
+
+[[tool.mypy.overrides]]
+module = ["cosmic_ray", "cosmic_ray.*"]
+ignore_missing_imports = true

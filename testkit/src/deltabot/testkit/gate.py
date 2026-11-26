@@ -37,6 +37,7 @@ __all__ = [
     "real_runner",
     "run_gate",
     "scan_protected_skips",
+    "score_dump",
 ]
 
 MILESTONES = tuple(f"M{i}" for i in range(1, 11))
@@ -276,7 +277,91 @@ def _mutation(ctx: _Ctx, skip: bool) -> tuple[dict[str, Any], tuple[bool, str]]:
             False,
             "mutation skipped (--skip-mutation): the gate cannot pass without it",
         )
-    return {"skipped": True}, (False, "mutation runner not implemented yet")
+    minimum = float(ctx.config.get("gate", {}).get("mutation_min", 90))
+    results: dict[str, Any] = {"tool": "cosmic-ray", "min_score": minimum}
+    problems: list[str] = []
+    for mod in critical:
+        stats = _mutate_module(ctx, mod)
+        results[mod] = stats
+        if "error" in stats:
+            problems.append(f"{mod}: {stats['error']}")
+        elif stats["score"] < minimum:
+            problems.append(f"{mod}: score {stats['score']}% < {minimum}%")
+    _, clean = _git_state(ctx.root)
+    if not clean:
+        problems.append("mutation run left the working tree dirty (a mutant was not restored)")
+    return results, (not problems, "; ".join(problems) or "all critical modules at or above threshold")
+
+
+def score_dump(dump: str) -> dict[str, Any]:
+    """Score a ``cosmic-ray dump`` (one ``[work_item, result]`` JSON array per line).
+
+    killed = test_outcome killed or incompetent, or an abnormal worker exit (timeout); SKIPPED mutants
+    (equivalent, see ``mutation_filter``) are excluded; pending or errored mutants are an error.
+    """
+    killed = survived = skipped = pending = errors = 0
+    survivors: list[str] = []
+    for line in dump.splitlines():
+        if not line.strip().startswith("["):
+            continue
+        item, result = json.loads(line)
+        if result is None:
+            pending += 1
+            continue
+        worker, test = result.get("worker_outcome"), result.get("test_outcome")
+        if worker == "skipped":
+            skipped += 1
+        elif worker == "abnormal" or test in ("killed", "incompetent"):
+            killed += 1
+        elif test == "survived":
+            survived += 1
+            m = item["mutations"][0]
+            survivors.append(f"{m['start_pos'][0]}:{m['start_pos'][1]} {m['operator_name']}")
+        else:
+            errors += 1
+    scored = killed + survived
+    stats: dict[str, Any] = {
+        "score": round(100.0 * killed / scored, 2) if scored else 0.0,
+        "killed": killed,
+        "survived": survived,
+        "skipped_equivalent": skipped,
+        "survivors": survivors,
+    }
+    if pending or errors or not scored:
+        stats["error"] = f"{pending} pending, {errors} errored, {scored} scored mutants"
+    return stats
+
+
+def _mutate_module(ctx: _Ctx, module: str) -> dict[str, Any]:
+    rel = module.removeprefix(f"deltabot.{ctx.package}.")
+    src = ctx.step_dir / "src" / "deltabot" / ctx.package / f"{rel.replace('.', '/')}.py"
+    unit = ctx.step_dir / "tests" / "unit" / f"test_{rel.split('.')[-1]}.py"
+    tests = unit if unit.is_file() else ctx.step_dir / "tests"
+    session = ctx.work / f"cr_{rel}.sqlite"
+    cfg = ctx.work / f"cr_{rel}.toml"
+    test_cmd = f'"{Path(sys.executable).as_posix()}" -m pytest -x -q -p no:cacheprovider "{tests.as_posix()}"'
+    cfg.write_text(
+        "[cosmic-ray]\n"
+        f"module-path = {json.dumps(src.relative_to(ctx.root).as_posix())}\n"
+        "timeout = 120.0\n"
+        "excluded-modules = []\n"
+        f"test-command = {json.dumps(test_cmd)}\n\n"
+        "[cosmic-ray.distributor]\n"
+        'name = "local"\n',
+        encoding="utf-8",
+    )
+    # Mutants run with the dev hypothesis profile: the gate profile (10,000 examples) already ran unmutated.
+    env = {**ctx.env, "HYPOTHESIS_PROFILE": "dev", "PYTHONDONTWRITEBYTECODE": "1"}
+    cr = _exe("cosmic-ray")
+    for cmd in (
+        [cr, "init", str(cfg), str(session)],
+        [sys.executable, "-m", "deltabot.testkit.mutation_filter", str(session)],
+        [cr, "exec", str(cfg), str(session)],
+    ):
+        proc = ctx.runner(cmd, cwd=ctx.root, env=env)
+        if proc.returncode != 0:
+            return {"error": f"{cmd[1]} {cmd[2] if len(cmd) > 2 else ''} failed: {proc.output[-500:]}"}
+    return score_dump(ctx.runner([cr, "dump", str(session)], cwd=ctx.root, env=env).output)
 
 
 def _git_state(root: Path) -> tuple[str, bool]:

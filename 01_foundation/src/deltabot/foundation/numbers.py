@@ -21,7 +21,7 @@ def D(x: str | int | float | Decimal | None) -> Decimal | None:
 
     Non-finite values and garbage raise ``ValueError``; ``bool`` and other types raise ``TypeError``.
     """
-    if x is None or (isinstance(x, str) and x == ""):
+    if x is None or (isinstance(x, str) and not x):
         return None
     if isinstance(x, bool) or not isinstance(x, (str, int, float, Decimal)):
         raise TypeError(f"cannot convert {type(x).__name__} to Decimal")
@@ -86,5 +86,9 @@ def _canon(o: Any) -> Any:
 def canonical_json(obj: Any) -> bytes:
     """Byte-stable JSON: sorted keys, compact, ASCII, Decimals normalised without exponent, -0 -> 0."""
     return json.dumps(
-        _canon(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+        _canon(obj),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,  # pragma: no mutate (floats never reach here: _canon refuses them)
     ).encode("ascii")
