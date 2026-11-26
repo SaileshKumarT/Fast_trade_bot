@@ -58,3 +58,8 @@ Three builders work in the main checkout on separate files (no worktrees, for sp
 - C: `journal.py`, `runner.py`, `cli.py`, `__main__.py`, `dashboard.py`
 
 **To resume:** run `git log --oneline -- 20_fastbot`, run the tests in `20_fastbot/tests`, and relaunch whichever builder's modules are missing or red. Then do the orchestrator's integration: a dry run against demo, then a `test-trade` with the user's OK.
+
+### Fast-track status (2026-11-27 02:10 IST)
+- `20_fastbot` is built: 123 tests green. Demo auth OK after the user whitelisted their IP.
+- `test-trade` on SOLUSD succeeded: entry filled 72.114, stop placed, closed, cleaned up.
+- The exerciser is running live on demo, and the dashboard on 127.0.0.1:8765.
