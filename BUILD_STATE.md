@@ -47,3 +47,14 @@ Protocol: see `BUILD_PROTOCOL.md`. Build order: see the parallelism graph in the
 
 - C0 capture session (wave 2): needs the user present. It places a few tiny demo orders, with fees ≤ $0.50.
 - Note: `DELTA_DEMO_BOT_REFERENCE.md` contains the user's home IP addresses (lines 80, 1508, 1538). The repo is local only with no remote; scrub them before ever adding a remote.
+
+## FAST TRACK (started 2026-11-27 01:52 IST; deadline 06:00 IST)
+
+The user needs a working demo-trading bot by 06:00, so the build switched to `20_fastbot/` (spec in `20_fastbot/CLAUDE.md`). Everything skipped is in `TODO_LATER.md`. Merged into main: step 01 (U0–U9) and step 00 (R1, R3, preliminary R2).
+
+Three builders work in the main checkout on separate files (no worktrees, for speed), each committing only its own files:
+- A: `exchange.py`
+- B: `strategy.py`, `indicators.py`, `risk.py`
+- C: `journal.py`, `runner.py`, `cli.py`, `__main__.py`, `dashboard.py`
+
+**To resume:** run `git log --oneline -- 20_fastbot`, run the tests in `20_fastbot/tests`, and relaunch whichever builder's modules are missing or red. Then do the orchestrator's integration: a dry run against demo, then a `test-trade` with the user's OK.
