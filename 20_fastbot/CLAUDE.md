@@ -133,6 +133,9 @@ python -m deltabot.fastbot dashboard [--port 8765]             # read-only page,
   - sections: status/kill state, positions with stops, recent orders, trades, equity, last events;
   - it shows the kill command as text and never runs it;
   - it rejects foreign `Host` headers with 421.
+  - **v2 (trading terminal):** `/` serves a React + TypeScript UI built from `20_fastbot/web` into `fastbot/static/` (committed, so no Node is needed at runtime). It reads `GET /api/v1/snapshot` (JSON with `<`, `>` and `&` escaped, ETag/304) and `/assets/*` (name-whitelisted, immutable). The original server-rendered page lives on at `/lite`. CSP: same-origin scripts and fetches only.
+  - `dashboard --demo` serves a seeded simulation from a temporary directory, labelled SIMULATED, with no exchange and no keys.
+  - The runner writes the last 500 closed 1h MARK bars to `var/chart/<SYM>_1h.json` for the chart (`RunnerConfig.chart_dir`). S1 reuses the bars it already fetched; the exerciser fetches at most once per bar. A failure is logged and never affects trading. `health.json` also carries `contract_value`, `tick_size`, `poll_s` and the `risk` limits.
 - **Logs:** use `deltabot.foundation.logging_setup` (redacting) and write `var/logs/fastbot.log`.
 
 ## Running tests

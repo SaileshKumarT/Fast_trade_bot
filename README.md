@@ -7,7 +7,8 @@ This repository shows **agentic "vibe coding" done with engineering discipline**
 | | |
 |---|---|
 | **Working prototype** | `20_fastbot/`: about 2,500 lines of Python. It placed, protected and closed real orders on the Delta demo exchange |
-| **Tests** | **127/127 passing** for the prototype, plus 124/125 foundation and 58/59 research tests (the two known failures are explained in `TODO_LATER.md`) |
+| **Trading terminal** | A read-only React + TypeScript + TradingView-charts dashboard in the style of an exchange terminal, served by a hardened stdlib server. Try it with no keys: `dashboard --demo` |
+| **Tests** | **156/156 Python + 32/32 TypeScript passing** for the prototype, plus 124/125 foundation and 58/59 research tests (the two known failures are explained in `TODO_LATER.md`) |
 | **Design record** | about 68,000 words of agent debate, rulings and test strategy in `brainstorm/` |
 | **Build specs** | 21 per-step `CLAUDE.md` specs (about 44,000 words), each enough on its own to build that step |
 | **Research** | about 2.4 years of real price history and a walk-forward backtest, with an honest negative verdict |
@@ -17,9 +18,33 @@ This repository shows **agentic "vibe coding" done with engineering discipline**
 
 ## 1. See it working
 
-**The bot's read-only dashboard while it runs against the demo exchange.** It shows status, the kill switch, positions with their stops, and the equity curve:
+### The trading terminal
 
-![Dashboard status](docs/screenshots/dashboard_status.jpg)
+A read-only, exchange-style terminal for the bot. It shows a watchlist with live marks, TradingView candles with the strategy's own Donchian/EMA overlays and every entry, exit, stop and mark line drawn on the chart. Around that sit a blotter (positions, orders, trades, journal), the equity curve, the risk guard's limits as gauges, and performance statistics.
+
+![fastbot terminal, dark](docs/screenshots/terminal_dark.png)
+
+**Try it in 30 seconds, without API keys.** This command serves a seeded simulation that is clearly labelled SIMULATED and never touches the exchange or `var/`:
+
+```bash
+.venv/Scripts/python.exe -m deltabot.fastbot dashboard --demo
+```
+
+Then open http://127.0.0.1:8765. `Ctrl K` opens the command palette and `?` lists the keyboard shortcuts.
+
+| Light theme, trade blotter with realised P&L | 4h candles and the append-only event journal |
+|---|---|
+| ![light](docs/screenshots/terminal_light.png) | ![journal](docs/screenshots/terminal_journal.png) |
+
+<details><summary>Phone layout</summary>
+
+![mobile](docs/screenshots/terminal_mobile.png)
+
+</details>
+
+### The real run on the Delta demo exchange
+
+These screenshots come from the night of the live run, with the first, server-rendered dashboard. That page is still served at `/lite` as a no-JavaScript fallback.
 
 **Real demo orders and the bot's event journal.** Every order gets a client id that is journaled *before* it is sent:
 
@@ -135,7 +160,9 @@ flowchart TD
   - only GET/HEAD are accepted, so any other method gets 405;
   - a foreign `Host` header gets 421, which guards against DNS rebinding;
   - the database is opened read-only;
-  - everything it shows is HTML-escaped.
+  - a strict Content-Security-Policy allows same-origin scripts only;
+  - the JSON escapes `<`, `>` and `&`;
+  - static files are served from a whitelist, never from a path built out of the request.
 
 **Strategies:**
 - **S1** (default): a 1h Donchian breakout on BTCUSD/ETHUSD, implemented exactly to the frozen research spec (`00_research/S1_SPEC.md`).
@@ -152,7 +179,37 @@ flowchart TD
 .venv/Scripts/python.exe -m deltabot.fastbot dashboard
 ```
 
-The dashboard serves http://127.0.0.1:8765.
+The dashboard serves http://127.0.0.1:8765. Add `--demo` to explore it with simulated data.
+
+### The terminal's architecture
+
+```mermaid
+flowchart LR
+    subgraph bot[bot process]
+      RN[runner] -->|WAL| DB[(fastbot.db)]
+      RN -->|atomic replace| HJ[health.json<br/>guard.json<br/>chart/*_1h.json]
+    end
+    subgraph srv[dashboard process: stdlib, 127.0.0.1]
+      SN[build_snapshot<br/>SQLite mode=ro] --> API["GET /api/v1/snapshot<br/>ETag, 304"]
+      ST["GET /assets/*<br/>whitelisted, immutable"]
+    end
+    DB --> SN
+    HJ --> SN
+    subgraph ui[browser: React + TypeScript]
+      P[useSnapshot<br/>poll 2 s, 15 s hidden,<br/>backoff on errors] --> M[pure view model<br/>metrics.ts]
+      M --> C[TradingView<br/>lightweight-charts]
+      M --> T[blotter · risk gauges ·<br/>stats · toasts · palette]
+    end
+    API --> P
+    ST --> ui
+```
+
+- **One JSON snapshot, one round trip.** Decimals travel as strings and are parsed only for display. An ETag that ignores the ticking clock fields means an idle bot costs the browser a `304` with an empty body.
+- **The view model is pure** (`web/src/lib/metrics.ts`): unrealised P&L, stop distance, drawdown, profit factor, Donchian/EMA overlays and risk-limit usage. It is unit-tested against hand-computed tables, never against itself.
+- **Nothing needs Node at runtime.** `npm run build` compiles the UI into the Python package (`fastbot/static/`, about 120 KB gzipped). The Python server just serves files.
+- **Display never touches trading.** The runner writes chart bars with an atomic replace. A failed write or fetch is logged and ignored, and a test proves entries still happen when it fails.
+
+Frontend development: `cd 20_fastbot/web; npm install; npm run dev` (it proxies to a running dashboard), then `npm test` and `npm run build`.
 
 Setup: copy `.env.example` to `.env` and add a **demo** API key. Whitelist your IP on the key; if it isn't whitelisted, the bot prints the IP the exchange sees. Then install with `pip install -e 01_foundation -e 20_fastbot`.
 
@@ -231,7 +288,7 @@ flowchart BT
 | No simulator | Simulated exchange shared by the tests, chaos runs and backtests |
 | Unit + fake-exchange tests | 800+ named tests, mutation testing, 16 chaos scenarios, replay checks |
 | S1 (no proven edge) | A judge-led scope review: new strategies pre-registered and walk-forward tested before any trading |
-| Basic dashboard | Full dashboard: TradeWhy chain per trade, deposit-neutral equity, alerts, milestone progress |
+| Read-only trading terminal | Full dashboard: TradeWhy chain per trade, deposit-neutral equity, alerts, milestone progress |
 
 The route there is already planned. `BUILD_STATE.md` resumes the full build at wave 2, and `TODO_LATER.md` lists every deferred item. Each finished step replaces the matching simplified piece of the prototype.
 
@@ -241,7 +298,8 @@ The route there is already planned. `BUILD_STATE.md` resumes the full build at w
 
 | Path | What is inside |
 |---|---|
-| `20_fastbot/` | **The working prototype** (exchange client, strategy, risk, runner, journal, CLI, dashboard) with 127 tests |
+| `20_fastbot/` | **The working prototype** (exchange client, strategy, risk, runner, journal, CLI, dashboard) with 156 tests |
+| `20_fastbot/web/` | The trading terminal's source: React 18, TypeScript (strict), Vite, TradingView lightweight-charts, Vitest |
 | `01_foundation/` | Built step: config with a demo-only URL guard, Decimal utilities, client-order-id generator, clock, redacting logs, toolchain |
 | `00_research/` | Data pipeline, quality checks, frozen S1 spec, walk-forward, statistics, reports |
 | `02_domain/` … `18_dashboard/`, `99_orchestration/` | The full production design, one buildable spec per step |
