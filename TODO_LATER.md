@@ -36,3 +36,9 @@ To meet the deadline, the project switched at 01:52 IST to a **fast-track bot** 
 
 - [ ] Remove the home IPs from `DELTA_DEMO_BOT_REFERENCE.md` (lines 80, 1508, 1538) before adding any git remote.
 - [ ] Merge 00_research's shared-file requests (constraints, `dev_install`, import-linter contract, markers).
+
+## Found while running on demo (2026-11-27)
+
+- [ ] `var/health.json` keeps the last running state after the bot stops, so `status` shows a stale snapshot. Mark it `stopped` on shutdown or kill, and show its age in `status` and on the dashboard.
+- [ ] `kill --flatten` sets `kill.flag` (blocks entries) but leaves `kill_state` NORMAL. Decide whether a manual flatten should also set LOCKED, as the full plan's KillState does.
+- [ ] The trade journal does not record the exit of a trade closed by `kill --flatten` (the `trades` row keeps exit = None).
