@@ -284,7 +284,7 @@ kbd {
 .chart-body { position: relative; flex: 1; min-height: 0; }
 .chart-canvas { position: absolute; inset: 0; }
 .legend {
-  position: absolute; left: 12px; top: 8px; z-index: 3; pointer-events: none;
+  position: absolute; left: 12px; right: 76px; top: 8px; z-index: 3; pointer-events: none; /* clear of the price axis */
   display: flex; gap: 12px; font-size: 11.5px; color: var(--text-2); flex-wrap: wrap;
 }
 .legend b { color: var(--text); font-weight: 500; }
