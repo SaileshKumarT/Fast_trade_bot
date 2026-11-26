@@ -10,6 +10,8 @@
   - ``/api/v1/snapshot``: everything the UI shows, as one JSON document with a strong ETag (304 when unchanged).
   - ``/assets/<file>``: hashed, immutable build assets; names are whitelisted, never joined from raw input.
   - ``/lite``: the original server-rendered page (HTML-escaped, 5 s meta refresh, inline SVG equity line).
+  - ``/api/v1/market/{status,tickers,candles,book,trades}``: public Delta DEMO market data, proxied and cached by
+    :mod:`.market` (no keys, GET only). The browser itself never talks to anything but this server.
 * JSON escapes ``<``, ``>`` and ``&`` so it can never be sniffed as markup; a strict CSP allows only same-origin
   scripts and fetches.
 * The kill command is shown as text only.
@@ -28,6 +30,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs
+
+from .market import MarketError, MarketFeed
 
 __all__ = ["build_snapshot", "liveness", "make_server", "render_page", "serve"]
 
@@ -282,6 +287,7 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     var_dir: Path = Path("var")
     port: int = 8765
+    market: MarketFeed | None = None
 
     def parse_request(self) -> bool:
         if not super().parse_request():
@@ -342,11 +348,51 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(body, "application/json; charset=utf-8", head_only, cache="no-cache", etag=etag,
                        csp="default-src 'none'")
+        elif path.startswith("/api/v1/market/"):
+            self._market(path.removeprefix("/api/v1/market/"), head_only)
         elif ASSET_RE.match(path) and (asset := self._asset(path.removeprefix("/assets/"))) is not None:
             ctype = CONTENT_TYPES[asset.suffix]
             self._send(asset.read_bytes(), ctype, head_only, cache="public, max-age=31536000, immutable")
         else:
             self.send_error(HTTPStatus.NOT_FOUND)
+
+    def _json(self, status: int, obj: Any, head_only: bool) -> None:
+        body = _safe_json(obj).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(body)
+
+    def _market(self, what: str, head_only: bool) -> None:
+        feed = self.market
+        if feed is None:
+            self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "market data is off (--offline or --demo)"},
+                       head_only)
+            return
+        q = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2], max_num_fields=8).items() if v}
+        try:
+            if what == "status":
+                data: Any = feed.status()
+            elif what == "tickers":
+                data = feed.tickers()
+            elif what == "candles":
+                data = feed.candles(q.get("symbol", ""), q.get("resolution", "1h"), q.get("series", "ltp"))
+            elif what == "book":
+                data = feed.book(q.get("symbol", ""))
+            elif what == "trades":
+                data = feed.trades(q.get("symbol", ""))
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+        except MarketError as exc:
+            self._json(exc.status, {"error": str(exc)}, head_only)
+            return
+        self._json(HTTPStatus.OK, data, head_only)
 
     @staticmethod
     def _asset(name: str) -> Path | None:
@@ -369,20 +415,23 @@ class Handler(BaseHTTPRequestHandler):
         return
 
 
-def make_server(var_dir: Path, port: int = 8765) -> ThreadingHTTPServer:
-    handler = type("BoundHandler", (Handler,), {"var_dir": Path(var_dir), "port": port})
+def make_server(var_dir: Path, port: int = 8765, market: MarketFeed | None = None) -> ThreadingHTTPServer:
+    handler = type("BoundHandler", (Handler,), {"var_dir": Path(var_dir), "port": port, "market": market})
     srv = ThreadingHTTPServer((BIND, port), handler)
     if port == 0:
         handler.port = srv.server_address[1]
     return srv
 
 
-def serve(var_dir: Path, port: int = 8765) -> None:
-    srv = make_server(var_dir, port)
+def serve(var_dir: Path, port: int = 8765, market: MarketFeed | None = None) -> None:
+    srv = make_server(var_dir, port, market)
     print(f"fastbot dashboard (read-only): http://127.0.0.1:{srv.server_address[1]}/  Ctrl+C to stop", flush=True)
+    print(f"  market data: {market.base + ' (public, no keys)' if market else 'off'}", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         srv.server_close()
+        if market is not None:
+            market.close()

@@ -4,7 +4,7 @@
     python -m deltabot.fastbot status
     python -m deltabot.fastbot kill [--flatten] [--unlock --reason TEXT] [--record-deposit USD]
     python -m deltabot.fastbot test-trade --symbol SOLUSD --yes
-    python -m deltabot.fastbot dashboard [--port 8765] [--demo]
+    python -m deltabot.fastbot dashboard [--port 8765] [--offline | --demo]
 
 Only ``deltabot.foundation.config.load_settings`` reads ``.env``. ``dry`` is the default mode.
 ``kill`` talks to REST directly and works while the bot is stopped; it also drops ``var/kill.flag``, which a
@@ -346,7 +346,12 @@ def cmd_dashboard(args: argparse.Namespace) -> int:
     from .dashboard import serve
 
     if not args.demo:
-        serve(args.var_dir, args.port)
+        market = None
+        if not args.offline:
+            from .market import MarketFeed, demo_rest_url
+
+            market = MarketFeed(demo_rest_url(args.config))  # public endpoints only; never reads .env
+        serve(args.var_dir, args.port, market)
         return 0
     import tempfile
 
@@ -410,6 +415,8 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--port", type=int, default=8765)
     d.add_argument("--var-dir", type=Path, default=PROJECT_ROOT / "var")
     d.add_argument("--demo", action="store_true", help="serve simulated data (no bot, no keys) to explore the UI")
+    d.add_argument("--offline", action="store_true", help="do not fetch public market data from the demo exchange")
+    d.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="read only for rest_url (never .env)")
     d.set_defaults(fn=cmd_dashboard)
     return ap
 
