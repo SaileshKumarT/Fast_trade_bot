@@ -10,3 +10,12 @@ reports/gates/*.tmp
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+# added by 01_foundation
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+reports/junit/
+*.egg-info/
+build/
+dist/

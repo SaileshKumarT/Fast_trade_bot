@@ -1,0 +1,136 @@
+# Root pyproject: TOOL CONFIGURATION ONLY. This is not a distribution.
+# Each step folder NN_name/ is its own distribution `deltabot-<pkg>` (PEP 420 namespace `deltabot`).
+# Owner in wave 1: 01_foundation (see BUILD_STATE.md). Other steps request changes via PROGRESS.md.
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "9.0"
+addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
+norecursedirs = [".venv", ".git", "var", "data", "reports", "brainstorm", "exchange_tests", "*.egg-info"]
+timeout = 60
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "unit: pure unit test (default run)",
+    "property: hypothesis property test (default run; never quarantined)",
+    "contract: contract test (default run)",
+    "component: component test (default run)",
+    "integration: integration test (default run)",
+    "replay: replay test (default run; never quarantined)",
+    "chaos: chaos test (not in default run; never quarantined)",
+    "stat: statistical research test (not in default run)",
+    "live_demo: touches the demo exchange; needs --live-demo AND DELTABOT_LIVE_DEMO=1",
+    "slow: any test > 5 s (timeout 300 s; not in fast profile)",
+    "ref(row): metadata, traces a test to a reference row, e.g. ref('§24.5:iso_timestamps')",
+    "inv(id): metadata, invariant id INV-n (never quarantined)",
+    "pending_fixture(until): the only allowed skip on a protected test (ruling C7)",
+]
+filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
+
+# ---------------------------------------------------------------- coverage
+[tool.coverage.run]
+branch = true
+source_pkgs = ["deltabot"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "\\.\\.\\.$",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+target-version = "py314"
+line-length = 110
+extend-exclude = ["brainstorm", "exchange_tests", "var", "data", "reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "TID", "SIM", "RUF", "N", "PL", "DTZ"]
+ignore = [
+    "PLR2004",  # magic values are fine in tests and tables
+    "PLR0913",  # pydantic models / factories take many args
+    "N802",     # binding test names such as test_D_scientific_notation
+    "N806",
+    "RUF001", "RUF002", "RUF003",  # µ, ×, ≤ in strings/comments are intentional
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# G7: wall clock and real sleeping only in deltabot.foundation.clock.
+"time.time".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"time.time_ns".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"time.monotonic".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"time.monotonic_ns".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"time.sleep".msg = "Use an injected Sleeper (deltabot.foundation.clock)."
+"asyncio.sleep".msg = "Use an injected Sleeper (deltabot.foundation.clock)."
+"asyncio.timeout".msg = "Use an injected Sleeper (deltabot.foundation.clock)."
+"datetime.datetime.now".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"datetime.datetime.utcnow".msg = "Use an injected Clock (deltabot.foundation.clock)."
+"datetime.datetime.today".msg = "Use an injected Clock (deltabot.foundation.clock)."
+
+[tool.ruff.lint.per-file-ignores]
+"**/src/deltabot/foundation/clock.py" = ["TID251"]
+"**/tests/**" = ["PLR0915", "PLC0415", "S101"]
+"conftest.py" = ["PLC0415"]
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.14"
+strict = true
+namespace_packages = true
+explicit_package_bases = true
+mypy_path = ["01_foundation/src", "testkit/src"]
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ---------------------------------------------------------------- import-linter
+# Layers per root CLAUDE.md. Layers in parentheses are optional (absent until their step is built).
+[tool.importlinter]
+root_packages = ["deltabot"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "deltabot layering"
+type = "layers"
+layers = [
+    "(deltabot.runtime)",
+    "(deltabot.monitoring) | (deltabot.backtest)",
+    "(deltabot.engine)",
+    "(deltabot.strategy) | (deltabot.execution)",
+    "(deltabot.safety) | (deltabot.risk) | (deltabot.reconciler)",
+    "(deltabot.portfolio)",
+    "(deltabot.account) | (deltabot.market_data)",
+    "(deltabot.rest) | (deltabot.ws) | (deltabot.journal) | (deltabot.sim)",
+    "(deltabot.domain)",
+    "deltabot.foundation",
+]
+exhaustive = false
+
+[[tool.importlinter.contracts]]
+name = "foundation is the bottom layer: no deltabot imports, no network clients"
+type = "forbidden"
+source_modules = ["deltabot.foundation"]
+forbidden_modules = ["deltabot.testkit", "httpx", "websockets", "sqlite3"]
+
+[[tool.importlinter.contracts]]
+name = "only foundation.config reads .env (python-dotenv)"
+type = "forbidden"
+source_modules = [
+    "deltabot.foundation.numbers",
+    "deltabot.foundation.timeutil",
+    "deltabot.foundation.ids",
+    "deltabot.foundation.clock",
+    "deltabot.foundation.logging_setup",
+]
+forbidden_modules = ["dotenv"]

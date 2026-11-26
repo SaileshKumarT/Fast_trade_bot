@@ -1,15 +1,13 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (plan) — work units planned
+Last checkpoint: 2026-11-27 U1 toolchain
 
 ## Next action
-U1: write constraints.txt (exact pins from the date-filtered venv freeze), root pyproject.toml (tool config only),
-01_foundation/pyproject.toml, testkit/pyproject.toml, root conftest.py, scripts/dev_install.ps1, extend .gitignore,
-then tests/repo/ tests (test_constraints_all_pinned_exact, test_gitignore_covers_var_data_env, test_git_repo_exists_and_clean_at_gate).
+U2: write 01_foundation/tests/unit/test_timeutil.py (red), then src/deltabot/foundation/timeutil.py.
 
 ## Work units
 - [x] U0 plan work units (this file)
-- [ ] U1 toolchain: constraints.txt, root pyproject.toml, step + testkit pyproject, root conftest.py, dev_install.ps1, .gitignore, tests/repo
+- [x] U1 toolchain: constraints.txt, root pyproject.toml, step + testkit pyproject, root conftest.py, dev_install.ps1, .gitignore, tests/repo
 - [ ] U2 timeutil.py + test_timeutil.py (tests first)
 - [ ] U3 numbers.py + test_numbers.py (tests first)
 - [ ] U4 ids.py + test_ids.py (tests first)
