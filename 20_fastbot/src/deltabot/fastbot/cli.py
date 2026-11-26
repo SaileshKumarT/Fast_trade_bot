@@ -4,7 +4,7 @@
     python -m deltabot.fastbot status
     python -m deltabot.fastbot kill [--flatten] [--unlock --reason TEXT] [--record-deposit USD]
     python -m deltabot.fastbot test-trade --symbol SOLUSD --yes
-    python -m deltabot.fastbot dashboard [--port 8765]
+    python -m deltabot.fastbot dashboard [--port 8765] [--demo]
 
 Only ``deltabot.foundation.config.load_settings`` reads ``.env``. ``dry`` is the default mode.
 ``kill`` talks to REST directly and works while the bot is stopped; it also drops ``var/kill.flag``, which a
@@ -142,6 +142,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         naked_flatten_after_s=float(settings.safety.naked_flatten_after_s),
         health_path=var_dir / "health.json",
         kill_flag_path=var_dir / KILL_FLAG,
+        chart_dir=var_dir / "chart",
     )
     ex_params = None
     if args.strategy == "exerciser" and args.hold_minutes is not None:
@@ -344,7 +345,22 @@ def cmd_test_trade(args: argparse.Namespace) -> int:
 def cmd_dashboard(args: argparse.Namespace) -> int:
     from .dashboard import serve
 
-    serve(args.var_dir, args.port)
+    if not args.demo:
+        serve(args.var_dir, args.port)
+        return 0
+    import tempfile
+
+    from .demo import start_demo
+
+    with tempfile.TemporaryDirectory(prefix="fastbot-demo-") as tmp:
+        market, stop = start_demo(Path(tmp), time.time)
+        _out("DEMO: simulated data in a temporary directory; no exchange, no keys, nothing real is touched.")
+        try:
+            serve(Path(tmp), args.port)
+        finally:
+            stop.set()
+            with market.lock:
+                market.close()
     return 0
 
 
@@ -393,6 +409,7 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("dashboard", help="read-only page on 127.0.0.1")
     d.add_argument("--port", type=int, default=8765)
     d.add_argument("--var-dir", type=Path, default=PROJECT_ROOT / "var")
+    d.add_argument("--demo", action="store_true", help="serve simulated data (no bot, no keys) to explore the UI")
     d.set_defaults(fn=cmd_dashboard)
     return ap
 

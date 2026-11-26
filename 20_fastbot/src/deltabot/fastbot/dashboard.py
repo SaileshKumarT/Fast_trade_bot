@@ -2,14 +2,24 @@
 
 * GET/HEAD only: any other method gets 405 (enforced in ``parse_request`` so no handler ever runs).
 * Foreign ``Host`` headers get 421 (DNS-rebinding guard).
-* SQLite is opened ``mode=ro``; ``health.json`` is read; nothing is ever written or executed.
-* Everything rendered is HTML-escaped; the page refreshes every 5 s and draws an inline SVG equity line.
+* SQLite is opened ``mode=ro``; ``health.json``, the guard file and chart bars are read; nothing is ever written
+  or executed.
+* Routes:
+  - ``/``: the trading terminal UI (``static/``, built from ``20_fastbot/web`` with Vite). Falls back to the lite
+    page when no build is present.
+  - ``/api/v1/snapshot``: everything the UI shows, as one JSON document with a strong ETag (304 when unchanged).
+  - ``/assets/<file>``: hashed, immutable build assets; names are whitelisted, never joined from raw input.
+  - ``/lite``: the original server-rendered page (HTML-escaped, 5 s meta refresh, inline SVG equity line).
+* JSON escapes ``<``, ``>`` and ``&`` so it can never be sniffed as markup; a strict CSP allows only same-origin
+  scripts and fetches.
 * The kill command is shown as text only.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import sqlite3
 import time
 from decimal import Decimal, InvalidOperation
@@ -19,13 +29,50 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-__all__ = ["make_server", "render_page", "serve"]
+__all__ = ["build_snapshot", "liveness", "make_server", "render_page", "serve"]
 
 BIND = "127.0.0.1"
 KILL_TEXT = "python -m deltabot.fastbot kill --flatten"
+STATIC_DIR = Path(__file__).with_name("static")
+SNAPSHOT_SCHEMA = 1
+MAX_EQUITY_POINTS = 2000
+ASSET_RE = re.compile(r"^/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+SYMBOL_RE = re.compile(r"^[A-Z0-9]{2,20}$")
+CONTENT_TYPES = {
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+APP_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+    "img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+LITE_CSP = "default-src 'none'; style-src 'unsafe-inline'"
 
 
 HEALTH_STALE_S = 60  # 4 missed 15 s polls
+
+
+def liveness(health: dict[str, Any], now_s: int) -> dict[str, Any]:
+    """Machine-readable form of :func:`bot_liveness` for the UI: state, age and the same human label."""
+    label = bot_liveness(health, now_s)
+    if not health:
+        return {"state": "offline", "age_s": None, "label": label}
+    try:
+        age: int | None = now_s - int(health.get("ts", 0))
+    except (TypeError, ValueError):
+        return {"state": "unknown", "age_s": None, "label": label}
+    if health.get("stopped"):
+        state = "stopped"
+    elif age is not None and age > HEALTH_STALE_S:
+        state = "stale"
+    else:
+        state = "running"
+    return {"state": state, "age_s": age, "label": label}
 
 
 def bot_liveness(health: dict[str, Any], now_s: int) -> str:
@@ -88,6 +135,95 @@ def _svg(points: list[tuple[int, Decimal]]) -> str:
         f'<polyline fill="none" stroke="#2a7" stroke-width="2" points="{e(pts)}"/></svg>'
         f"<p>min {e(f'{y0:.2f}')} / max {e(f'{y1:.2f}')} USD</p>"
     )
+
+
+def _read_json(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _dicts(con: sqlite3.Connection | None, sql: str) -> list[dict[str, Any]]:
+    cols, rows = _rows(con, sql)
+    return [dict(zip(cols, r, strict=True)) for r in rows]
+
+
+def _thin(points: list[list[Any]], limit: int) -> list[list[Any]]:
+    """Keep at most ``limit`` points by even striding, always keeping the newest one."""
+    if len(points) <= limit:
+        return points
+    step = len(points) / limit
+    out = [points[int(i * step)] for i in range(limit - 1)]
+    out.append(points[-1])
+    return out
+
+
+def _chart(var_dir: Path, symbols: list[str]) -> dict[str, list[Any]]:
+    out: dict[str, list[Any]] = {}
+    for sym in symbols:
+        if not SYMBOL_RE.match(sym):  # symbols come from health.json; never let one become a path
+            continue
+        rows = _read_json(var_dir / "chart" / f"{sym}_1h.json")
+        if isinstance(rows, list):
+            out[sym] = [r for r in rows if isinstance(r, list) and len(r) == 6]
+    return out
+
+
+def build_snapshot(var_dir: Path, now_s: int | None = None) -> dict[str, Any]:
+    """Everything the UI shows, read in one pass. Decimals stay strings so nothing is rounded on the server."""
+    now = int(time.time()) if now_s is None else now_s
+    health = _read_json(var_dir / "health.json")
+    health = health if isinstance(health, dict) else {}
+    guard = _read_json(var_dir / "fastbot_guard.json")
+    con = _ro_connect(var_dir / "fastbot.db")
+    try:
+        _, eq_rows = _rows(con, "SELECT ts, equity_usd FROM equity ORDER BY rowid")
+        orders = _dicts(con, "SELECT cid, ts, symbol, side, size, kind, limit_price, stop_price, exchange_id, state"
+                             " FROM orders ORDER BY ts DESC, rowid DESC LIMIT 300")
+        trades = _dicts(con, "SELECT id, symbol, side, size, entry_ts, entry_price, exit_ts, exit_price, pnl_usd,"
+                             " reason FROM trades ORDER BY id DESC LIMIT 500")
+        events = _dicts(con, "SELECT ts, level, kind, json FROM events ORDER BY ts DESC, rowid DESC LIMIT 300")
+    finally:
+        if con is not None:
+            con.close()
+    for ev in events:
+        try:
+            ev["data"] = json.loads(ev.pop("json") or "{}")
+        except ValueError:
+            ev["data"] = {}
+    equity = [[int(ts), str(v)] for ts, v in eq_rows if isinstance(ts, int)]
+    syms = health.get("symbols")
+    symbols = sorted(syms) if isinstance(syms, dict) else []
+    return {
+        "schema": SNAPSHOT_SCHEMA,
+        "server_ts": now,
+        "demo": bool(health.get("demo")),
+        "liveness": liveness(health, now),
+        "health": health or None,
+        "guard": guard if isinstance(guard, dict) else None,
+        "equity": _thin(equity, MAX_EQUITY_POINTS),
+        "orders": orders,
+        "trades": trades,
+        "events": events,
+        "candles": _chart(var_dir, symbols),
+        "kill_command": KILL_TEXT,
+    }
+
+
+def _safe_json(obj: Any) -> str:
+    text = json.dumps(obj, separators=(",", ":"), default=str, ensure_ascii=False, sort_keys=True)
+    return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def snapshot_bytes(var_dir: Path) -> tuple[bytes, str]:
+    """``(body, etag)``. The JSON escapes ``<``, ``>`` and ``&`` so a hostile string can never be sniffed as
+    markup. The ETag ignores the ticking clock fields, so an idle bot costs the browser a 304 per poll."""
+    snap = build_snapshot(var_dir)
+    stable = {k: v for k, v in snap.items() if k not in ("server_ts", "liveness")}
+    stable["liveness_state"] = snap["liveness"]["state"]
+    etag = '"' + hashlib.sha256(_safe_json(stable).encode("utf-8")).hexdigest()[:32] + '"'
+    return _safe_json(snap).encode("utf-8"), etag
 
 
 def render_page(var_dir: Path) -> str:
@@ -171,20 +307,57 @@ class Handler(BaseHTTPRequestHandler):
         self._status_405 = code == HTTPStatus.METHOD_NOT_ALLOWED
         super().send_response(code, message)
 
-    def _respond(self, head_only: bool) -> None:
-        if self.path.split("?", 1)[0] not in ("/", "/index.html"):
-            self.send_error(HTTPStatus.NOT_FOUND)
-            return
-        body = render_page(self.var_dir).encode("utf-8")
+    def _send(self, body: bytes, ctype: str, head_only: bool, *, csp: str | None = None,
+              cache: str = "no-store", etag: str | None = None) -> None:
         self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        if etag:
+            self.send_header("ETag", etag)
+        if csp:
+            self.send_header("Content-Security-Policy", csp)
         self.end_headers()
         if not head_only:
             self.wfile.write(body)
+
+    def _respond(self, head_only: bool) -> None:
+        path = self.path.split("?", 1)[0]
+        index = STATIC_DIR / "index.html"
+        if path in ("/", "/index.html") and index.is_file():
+            self._send(index.read_bytes(), "text/html; charset=utf-8", head_only, csp=APP_CSP)
+        elif path in ("/", "/index.html", "/lite"):
+            self._send(render_page(self.var_dir).encode("utf-8"), "text/html; charset=utf-8", head_only,
+                       csp=LITE_CSP)
+        elif path == "/api/v1/snapshot":
+            body, etag = snapshot_bytes(self.var_dir)
+            if self.headers.get("If-None-Match") == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                return
+            self._send(body, "application/json; charset=utf-8", head_only, cache="no-cache", etag=etag,
+                       csp="default-src 'none'")
+        elif ASSET_RE.match(path) and (asset := self._asset(path.removeprefix("/assets/"))) is not None:
+            ctype = CONTENT_TYPES[asset.suffix]
+            self._send(asset.read_bytes(), ctype, head_only, cache="public, max-age=31536000, immutable")
+        else:
+            self.send_error(HTTPStatus.NOT_FOUND)
+
+    @staticmethod
+    def _asset(name: str) -> Path | None:
+        """Only files that exist directly in ``static/assets`` with a known type; ``..`` can never match."""
+        assets = STATIC_DIR / "assets"
+        if not assets.is_dir() or name.startswith("."):
+            return None
+        for f in assets.iterdir():
+            if f.name == name and f.is_file() and f.suffix in CONTENT_TYPES:
+                return f
+        return None
 
     def do_GET(self) -> None:  # noqa: N802
         self._respond(False)

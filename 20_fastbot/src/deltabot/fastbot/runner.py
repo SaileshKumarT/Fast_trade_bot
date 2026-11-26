@@ -59,6 +59,8 @@ class RunnerConfig:
     exerciser_contracts: int = 1
     health_path: Path = Path("var/health.json")
     kill_flag_path: Path = Path("var/kill.flag")
+    chart_dir: Path | None = None  # read-only dashboard: last closed 1h bars per symbol (display only)
+    chart_bars: int = 500
 
 
 @dataclass
@@ -79,6 +81,7 @@ class SymState:
     stop_order: Order | None = None
     open_orders: list[Order] = field(default_factory=list)
     last_error: str | None = None
+    chart_bar_s: int | None = None  # open time of the newest 1h bar written to chart_dir
 
 
 def default_strategy_api() -> SimpleNamespace:
@@ -506,6 +509,7 @@ class Runner:
             self._event(logging.INFO, "bar_not_ready", symbol=st.symbol, want=bar_open,
                         have=bars_1h[-1].time_s if bars_1h else None)
             return
+        self.record_chart(st, bars_1h)
         bars_4h = [b for b in self.rest.get_candles(sym, "4h", now - (n4 + 2) * H4, now) if b.time_s + H4 <= now]
         st.last_bar_open_s = bar_open
         tick = st.product.tick_size
@@ -545,6 +549,7 @@ class Runner:
     # ------------------------------------------------------------------ exerciser
     def exerciser_step(self, st: SymState) -> None:
         assert st.position is not None and st.mark is not None
+        self.refresh_chart(st)
         hold_s = int(self.exp.hold_minutes) * 60
         now = self.clock()
         if st.position.size != 0:
@@ -563,6 +568,34 @@ class Runner:
         self._event(logging.INFO, "exerciser_signal", symbol=st.symbol, signal=sig)
         self.enter(st, sig.side, self.cfg.exerciser_contracts, sig.entry_cap, sig.stop, f"exerciser:{sig.reason}")
 
+    # ------------------------------------------------------------------ chart (dashboard only)
+    def record_chart(self, st: SymState, bars: list[Candle]) -> None:
+        """Write the newest closed 1h bars for the dashboard. Display only: a failure never touches trading."""
+        if self.cfg.chart_dir is None or not bars:
+            return
+        rows = [[b.time_s, b.open, b.high, b.low, b.close, b.volume] for b in bars[-self.cfg.chart_bars:]]
+        try:
+            atomic_write_json(self.cfg.chart_dir / f"{st.symbol}_1h.json", rows)
+            st.chart_bar_s = bars[-1].time_s
+        except OSError as exc:
+            self._event(logging.WARNING, "chart_write_failed", symbol=st.symbol, error=repr(exc))
+
+    def refresh_chart(self, st: SymState) -> None:
+        """S1 records bars as it reads them; the exerciser reads none, so fetch them at most once per new bar."""
+        if self.cfg.chart_dir is None:
+            return
+        now = self.now_s()
+        want = now // H1 * H1 - H1
+        if st.chart_bar_s is not None and st.chart_bar_s >= want:
+            return
+        st.chart_bar_s = want  # one attempt per bar, even if it fails
+        try:
+            bars = self.rest.get_candles(f"MARK:{st.symbol}", "1h", now - (self.cfg.chart_bars + 2) * H1, now)
+        except Exception as exc:
+            self._event(logging.WARNING, "chart_fetch_failed", symbol=st.symbol, error=repr(exc))
+            return
+        self.record_chart(st, [b for b in bars if b.time_s + H1 <= now])
+
     # ------------------------------------------------------------------ health
     def write_health(self, *, stopped: bool = False) -> None:
         syms = {}
@@ -570,6 +603,8 @@ class Runner:
             pos = st.position
             syms[st.symbol] = {
                 "product_id": st.product.id,
+                "contract_value": st.product.contract_value,
+                "tick_size": st.product.tick_size,
                 "mark": st.mark,
                 "position_size": pos.size if pos else None,
                 "entry_price": pos.entry_price if pos else None,
@@ -590,5 +625,14 @@ class Runner:
             "entries_enabled": self.entries_enabled and not stopped,
             "stopped": stopped,
             "loops": self.loops,
+            "poll_s": self.cfg.poll_s,
+            "risk": {
+                "risk_frac": self.cfg.risk_frac,
+                "max_contracts": self.cfg.max_contracts,
+                "leverage": self.cfg.leverage,
+                "daily_stop": getattr(self.guard, "daily_stop", None),
+                "flatten_at": getattr(self.guard, "flatten_at", None),
+                "drawdown_lock": getattr(self.guard, "drawdown_lock", None),
+            },
             "symbols": syms,
         })

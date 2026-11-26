@@ -189,9 +189,10 @@ def env(tmp_path: Path):  # noqa: ANN201
     rest.journal = journal
     guard = FakeGuard()
 
-    def make(mode: str = "live", strategy: str = "s1", **strat_over) -> Runner:  # noqa: ANN003
+    def make(mode: str = "live", strategy: str = "s1", chart: bool = False, **strat_over) -> Runner:  # noqa: ANN003
         cfg = RunnerConfig(mode=mode, strategy=strategy, symbols=("BTCUSD",),
-                           health_path=tmp_path / "health.json", kill_flag_path=tmp_path / "kill.flag")
+                           health_path=tmp_path / "health.json", kill_flag_path=tmp_path / "kill.flag",
+                           chart_dir=tmp_path / "chart" if chart else None)
         return Runner(rest, journal, guard, FakeCids(), cfg, strat=fake_strat(**strat_over),
                       clock=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s))
 
@@ -441,3 +442,56 @@ def test_close_when_already_flat_is_done_and_orphan_stops_cancelled(env) -> None
     env.clock[0] += 15
     r.tick()
     assert env.rest.writes[-1] == ("cancel_all", True) and env.rest.orders == []
+
+
+# ---------------------------------------------------------------------------------------------- chart bars (dashboard)
+def test_s1_writes_closed_chart_bars(env) -> None:  # noqa: ANN001
+    r = env.make(chart=True)
+    r.startup()
+    r.tick()
+    rows = json.loads((env.tmp / "chart" / "BTCUSD_1h.json").read_text())
+    now = int(env.clock[0])
+    assert rows and all(row[0] + 3600 <= now for row in rows)  # the forming bar is never written
+    assert rows[-1][4] == "50000" and len(rows[0]) == 6  # decimals stay strings
+
+
+def test_exerciser_fetches_chart_once_per_bar(env) -> None:  # noqa: ANN001
+    calls = []
+    real = env.rest.get_candles
+    env.rest.get_candles = lambda *a: calls.append(a) or real(*a)
+    r = env.make(strategy="exerciser", chart=True)
+    r.startup()
+    r.tick()
+    env.clock[0] += 15
+    r.tick()
+    assert len(calls) == 1 and (env.tmp / "chart" / "BTCUSD_1h.json").exists()
+    env.clock[0] += 3600
+    r.tick()
+    assert len(calls) == 2
+
+
+def test_chart_failure_never_blocks_trading(env) -> None:  # noqa: ANN001
+    def boom(*a):  # noqa: ANN002, ANN202
+        raise FakeError("candles down")
+
+    env.rest.get_candles = boom
+    r = env.make(strategy="exerciser", chart=True)
+    r.startup()
+    r.tick()
+    assert "entry" in env.rest.kinds()
+    assert any(e["kind"] == "chart_fetch_failed" for e in env.journal.recent("events", 50))
+
+
+def test_no_chart_dir_writes_nothing(env) -> None:  # noqa: ANN001
+    r = env.make()
+    r.startup()
+    r.tick()
+    assert not (env.tmp / "chart").exists()
+
+
+def test_health_carries_risk_limits_and_contract_value(env) -> None:  # noqa: ANN001
+    r = env.make()
+    r.run(max_loops=1)
+    h = json.loads((env.tmp / "health.json").read_text())
+    assert h["symbols"]["BTCUSD"]["contract_value"] == "0.001" and h["symbols"]["BTCUSD"]["tick_size"] == "0.5"
+    assert h["risk"]["max_contracts"] == 1 and "daily_stop" in h["risk"]
