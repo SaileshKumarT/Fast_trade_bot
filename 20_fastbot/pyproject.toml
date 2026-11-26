@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deltabot-fastbot"
+version = "0.1.0"
+description = "deltabot fast-track v0: a working demo trading bot (REST polling, S1 + exerciser, risk guard, journal, dashboard)"
+requires-python = ">=3.14"
+dependencies = ["deltabot-foundation", "httpx", "pydantic", "python-dotenv"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deltabot"]
+dev-mode-dirs = ["src"]
