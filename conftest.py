@@ -6,9 +6,13 @@ Steps may compose these fixtures in their own conftest.py but must not redefine 
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import HealthCheck, settings
+
+if TYPE_CHECKING:
+    from deltabot.testkit.clocks import ManualClock, VirtualSleeper
 
 # ---------------------------------------------------------------- hypothesis profiles
 settings.register_profile("dev", max_examples=100, deadline=None)
@@ -46,3 +50,19 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if pending is not None:
             until = pending.kwargs.get("until", "?")
             item.add_marker(pytest.mark.skip(reason=f"pending_fixture(until={until})"))
+
+
+# ---------------------------------------------------------------- shared fixtures
+# testkit is imported lazily so a venv without deltabot-testkit still collects tests that do not use them.
+@pytest.fixture
+def manual_clock() -> ManualClock:
+    from deltabot.testkit.clocks import ManualClock
+
+    return ManualClock()
+
+
+@pytest.fixture
+def sleeper(manual_clock: ManualClock) -> VirtualSleeper:
+    from deltabot.testkit.clocks import VirtualSleeper
+
+    return VirtualSleeper(manual_clock)

@@ -1,11 +1,13 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (see git log) U4 ids
+Last checkpoint: 2026-11-27 (see git log) U5 clock + testkit clocks
 
 ## Next action
-U5: write 01_foundation/tests/unit/test_clock.py + testkit/tests/test_clocks.py (red), then
-src/deltabot/foundation/clock.py (Clock/Sleeper protocols, RealClock, RealSleeper) and
-testkit/src/deltabot/testkit/clocks.py (ManualClock, VirtualSleeper, VirtualTimeLoop).
+U6: write 01_foundation/tests/unit/test_config.py (red, names from CLAUDE.md "test_config.py"), then
+src/deltabot/foundation/config.py (Settings, RiskLimits, SafetyConfig, DmsConfig, ExecutionConfig, Paths,
+ConfigError, load_settings with URL guard; .env read only via python-dotenv `dotenv_values` on an explicit path),
+config/demo.toml (every limit in the CLAUDE.md table), config/strategies/s1.toml, config/error_codes.toml.
+Tests use tmp_path .env files with fake keys; never open the real .env.
 
 ## Work units
 - [x] U0 plan work units (this file)
@@ -13,7 +15,7 @@ testkit/src/deltabot/testkit/clocks.py (ManualClock, VirtualSleeper, VirtualTime
 - [x] U2 timeutil.py + test_timeutil.py (tests first)
 - [x] U3 numbers.py + test_numbers.py (tests first)
 - [x] U4 ids.py + test_ids.py (tests first) (commit: see `git log`, "U4 ids")
-- [ ] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests
+- [x] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests (commit: "U5 clock")
 - [ ] U6 config.py + config models + config/*.toml + test_config.py (tests first)
 - [ ] U7 logging_setup.py + test_logging.py (tests first)
 - [ ] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0
@@ -30,6 +32,11 @@ testkit/src/deltabot/testkit/clocks.py (ManualClock, VirtualSleeper, VirtualTime
 - cids: `test_cid_unique_across_1000_restarts` runs two regimes (500 restarts each): A) intact journal with wall-clock
   jumps back <= 30 s and same-second restarts; B) journal-tail loss with a forward-only clock (restart >= 1 s). The
   first draft mixed both and found a real collision, see Questions Q1.
+
+- VirtualTimeLoop = SelectorEventLoop with a selector that never blocks: idle `select(timeout)` advances the
+  ManualClock by `timeout`; `select(None)` raises (would block forever). So RealSleeper/asyncio timers run in
+  virtual time. VirtualSleeper.sleep advances instantly and yields once via a bare-yield awaitable (no asyncio.sleep).
+- Root conftest gains `manual_clock` and `sleeper` fixtures (testkit "Root fixtures"), importing testkit lazily.
 
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 
