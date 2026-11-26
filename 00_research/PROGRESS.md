@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (hash: see git log) U11 screen.py + named tests green
+Last checkpoint: 2026-11-27 (hash: see git log) U12 look-ahead suite, leaklint.py, synth.py, timestamp audits
 ## Next action
-U12: tests/unit/test_lookahead.py (truncation invariance, shifted signal, random-walk null) + leak lint (AST) + timestamp audits.
+U13: write S1_SPEC.md (numbered S1-Rxx rules matching screen.py comments), spec hash tool (spec.py), tests/unit/test_spec.py, reports/R3.json.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -16,7 +16,7 @@ U12: tests/unit/test_lookahead.py (truncation invariance, shifted signal, random
 - [x] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
 - [x] U10 `HYPOTHESIS.md` committed (before trial 1)
 - [x] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
-- [ ] U12 look-ahead suite + leak lint + timestamp audits
+- [x] U12 look-ahead suite + leak lint + timestamp audits
 - [ ] U13 `S1_SPEC.md` frozen + `test_spec.py` + `reports/R3.json` (R3 gate)
 - [ ] U14 `walkforward.py` + `test_walkforward.py`
 - [ ] U15 `stats.py` (t, bootstrap, DSR, Holm, PBO/CSCV, block bootstrap) + stat tests (FPR, power, shuffled)
