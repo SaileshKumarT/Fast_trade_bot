@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Market } from "../hooks/useMarket";
 import type { Feed } from "../hooks/useSnapshot";
 import { fmtAgo, type TimeZoneMode } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
@@ -146,7 +147,7 @@ export function Toasts({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id:
   );
 }
 
-export function StatusBar({ feed, now, tz, version }: { feed: Feed; now: number; tz: TimeZoneMode; version: string }) {
+export function StatusBar({ feed, now, tz, version, market }: { feed: Feed; now: number; tz: TimeZoneMode; version: string; market: Market }) {
   const age = feed.lastOkAt ? (now - feed.lastOkAt) / 1000 : null;
   const ok = feed.failures === 0 && feed.lastOkAt !== null;
   const hit = feed.polls ? Math.round((feed.notModified / feed.polls) * 100) : 0;
@@ -157,7 +158,11 @@ export function StatusBar({ feed, now, tz, version }: { feed: Feed; now: number;
         <Icon name={ok ? "wifi" : "wifiOff"} size={12} />
         {ok ? "Connected" : feed.failures ? `Reconnecting (${feed.failures})` : "Connecting"}
       </span>
-      <span className="item">Feed {fmtAgo(age)}</span>
+      <span className="item">Bot feed {fmtAgo(age)}</span>
+      <span className={`item ${market.state === "live" ? "up" : market.state === "degraded" ? "down" : ""}`} title={market.error ?? "Public market data, proxied by this server"}>
+        <Icon name="globe" size={12} />
+        Delta demo {market.state === "live" ? `live · ${market.latencyMs === null ? "—" : `${Math.round(market.latencyMs)} ms`}` : market.state === "off" ? "off" : market.state === "degraded" ? "unreachable" : "connecting"}
+      </span>
       <span className="item opt">Bot heartbeat {botAge === null || botAge === undefined ? "—" : fmtAgo(botAge + (age ?? 0))}</span>
       <span className="item opt">Latency {feed.latencyMs === null ? "—" : `${Math.round(feed.latencyMs)} ms`}</span>
       <span className="item opt" title="Share of polls answered 304 Not Modified via ETag">Cache hits {hit}%</span>

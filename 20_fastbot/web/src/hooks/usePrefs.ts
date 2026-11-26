@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
+import type { Resolution, Series } from "../api/market";
 import type { TimeZoneMode } from "../lib/format";
 
 export type Theme = "dark" | "light";
-export type Timeframe = "1H" | "4H" | "1D";
+export type Timeframe = Resolution;
 export type Tab = "positions" | "orders" | "trades" | "journal";
 
 export interface Prefs {
   theme: Theme;
   tz: TimeZoneMode;
   timeframe: Timeframe;
+  series: Series;
   overlays: boolean;
   symbol: string | null;
   tab: Tab;
@@ -16,7 +18,7 @@ export interface Prefs {
 }
 
 const KEY = "fastbot.prefs.v1";
-const DEFAULTS: Prefs = { theme: "dark", tz: "local", timeframe: "1H", overlays: true, symbol: null, tab: "positions", sound: false };
+const DEFAULTS: Prefs = { theme: "dark", tz: "local", timeframe: "1h", series: "ltp", overlays: true, symbol: null, tab: "positions", sound: false };
 
 /** `?theme=light&tab=trades&tf=4H&symbol=ETHUSD&tz=utc` deep-links a view; unknown values are ignored. */
 export function fromQuery(search: string): Partial<Prefs> {
@@ -28,16 +30,20 @@ export function fromQuery(search: string): Partial<Prefs> {
   };
   const theme = pick("theme", ["dark", "light"] as const);
   const tab = pick("tab", ["positions", "orders", "trades", "journal"] as const);
-  const tf = pick("tf", ["1H", "4H", "1D"] as const);
+  const tf = pick("tf", ["1m", "5m", "15m", "1h", "4h", "1d"] as const) ?? LEGACY_TF[q.get("tf") ?? ""];
+  const series = pick("series", ["ltp", "mark"] as const);
   const tz = pick("tz", ["local", "utc"] as const);
   const symbol = q.get("symbol");
   if (theme) out.theme = theme;
   if (tab) out.tab = tab;
   if (tf) out.timeframe = tf;
   if (tz) out.tz = tz;
+  if (series) out.series = series;
   if (symbol && /^[A-Z0-9]{2,20}$/.test(symbol)) out.symbol = symbol;
   return out;
 }
+
+const LEGACY_TF: Record<string, Timeframe> = { "1H": "1h", "4H": "4h", "1D": "1d" }; // v1 saved values
 
 function load(): Prefs {
   let stored: Partial<Prefs> = {};
@@ -47,6 +53,7 @@ function load(): Prefs {
   } catch {
     /* private mode, blocked storage or a corrupt value: defaults are always safe */
   }
+  if (stored.timeframe && LEGACY_TF[stored.timeframe]) stored.timeframe = LEGACY_TF[stored.timeframe];
   return { ...DEFAULTS, ...stored, ...fromQuery(window.location.search) };
 }
 

@@ -43,7 +43,8 @@ import { fromQuery } from "../hooks/usePrefs";
 
 describe("deep links", () => {
   it("accepts known values and ignores the rest", () => {
-    expect(fromQuery("?theme=light&tab=trades&tf=4H&symbol=ETHUSD&tz=utc")).toEqual({ theme: "light", tab: "trades", timeframe: "4H", symbol: "ETHUSD", tz: "utc" });
+    expect(fromQuery("?theme=light&tab=trades&tf=15m&series=mark&symbol=ETHUSD&tz=utc")).toEqual({ theme: "light", tab: "trades", timeframe: "15m", series: "mark", symbol: "ETHUSD", tz: "utc" });
+    expect(fromQuery("?tf=4H")).toEqual({ timeframe: "4h" }); // v1 links keep working
     expect(fromQuery("?theme=pink&tab=<x>&symbol=../etc")).toEqual({});
   });
 });

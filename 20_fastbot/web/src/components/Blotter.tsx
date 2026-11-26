@@ -59,8 +59,8 @@ function Positions({ models, tz, onSelect }: { models: SymbolModel[]; tz: TimeZo
     { key: "risk", label: "If stopped", align: "r", title: "PnL vs entry if the stop fills at its price", render: (m) => <span className={`num ${sign(m.position!.stopPnl)}`}>{fmtUsd(m.position!.stopPnl, 3, true)}</span> },
     { key: "prot", label: "Protection", render: (m) => m.position!.naked
       ? <span className="chip bad"><Icon name="alert" size={11} />&nbsp;naked</span>
-      : <span className="chip ok" title={`Exchange stop order #${m.health.stop_order_id ?? "?"}: reduce-only, mark-price trigger`}><Icon name="shieldCheck" size={11} />&nbsp;protected</span> },
-    { key: "bar", label: "Last bar", render: (m) => <span className="num muted">{fmtTime(m.health.last_bar_open_s, tz)}</span> },
+      : <span className="chip ok" title={`Exchange stop order #${m.health?.stop_order_id ?? "?"}: reduce-only, mark-price trigger`}><Icon name="shieldCheck" size={11} />&nbsp;protected</span> },
+    { key: "bar", label: "Last bar", render: (m) => <span className="num muted">{fmtTime(m.health?.last_bar_open_s, tz)}</span> },
   ];
   return (
     <DataTable

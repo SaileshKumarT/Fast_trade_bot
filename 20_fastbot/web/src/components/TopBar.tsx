@@ -2,6 +2,7 @@ import type { Snapshot } from "../api/types";
 import { fmtPct, fmtPrice, fmtUsd, sign, type TimeZoneMode } from "../lib/format";
 import type { DayStats } from "../lib/metrics";
 import type { SymbolModel } from "../lib/model";
+import type { MarketState } from "../hooks/useMarket";
 import type { Theme } from "../hooks/usePrefs";
 import { Icon, Logo } from "./Icon";
 
@@ -17,9 +18,9 @@ export function LivenessPill({ snapshot }: { snapshot: Snapshot | null }) {
   const l = snapshot?.liveness;
   const v = LIVENESS[l?.state ?? "unknown"] ?? LIVENESS.unknown!;
   return (
-    <span className={`pill ${v.cls}`} title={l?.label ?? "No data yet"}>
+    <span className={`pill ${v.cls}`} title={`fastbot: ${l?.label ?? "no data yet"}`}>
       <span className={`dot ${v.pulse ? "pulse" : ""}`} />
-      {snapshot ? v.text : "Connecting"}
+      {snapshot ? `Bot ${v.text.toLowerCase()}` : "Connecting"}
     </span>
   );
 }
@@ -37,7 +38,7 @@ function Clock({ now, tz }: { now: number; tz: TimeZoneMode }) {
   );
 }
 
-export function TopBar({ snapshot, models, selected, onSelect, day, theme, onTheme, onPalette, onHelp, now, tz }: {
+export function TopBar({ snapshot, models, selected, onSelect, day, theme, onTheme, onPalette, onHelp, now, tz, market, marketLatency }: {
   snapshot: Snapshot | null;
   models: SymbolModel[];
   selected: string | null;
@@ -49,6 +50,8 @@ export function TopBar({ snapshot, models, selected, onSelect, day, theme, onThe
   onHelp: () => void;
   now: number;
   tz: TimeZoneMode;
+  market: MarketState;
+  marketLatency: number | null;
 }) {
   const h = snapshot?.health;
   const mode = h?.mode;
@@ -59,10 +62,10 @@ export function TopBar({ snapshot, models, selected, onSelect, day, theme, onThe
         <span>fastbot<small>terminal</small></span>
       </div>
       <nav className="tickers" aria-label="Markets">
-        {models.map((m) => (
+        {models.filter((m) => m.bot || m.symbol === selected).map((m) => (
           <button key={m.symbol} className={`tick ${m.symbol === selected ? "active" : ""}`} onClick={() => onSelect(m.symbol)}>
             <span className="sym">{m.symbol}</span>
-            <span className={`px num ${sign(m.change24?.pct ?? null)}`}>{fmtPrice(m.mark, m.tick ?? undefined)}</span>
+            <span className={`px num ${sign(m.change24?.pct ?? null)}`}>{fmtPrice(m.last, m.tick ?? undefined)}</span>
             <span className={`chg num ${sign(m.change24?.pct ?? null)}`}>{fmtPct(m.change24?.pct ?? null)}</span>
           </button>
         ))}
@@ -79,6 +82,13 @@ export function TopBar({ snapshot, models, selected, onSelect, day, theme, onThe
         <Clock now={now} tz={tz} />
         <span className={`pill mode-pill ${mode === "live" ? "accent" : ""}`} title={mode === "live" ? "Orders are sent to the Delta DEMO exchange" : "Dry run: no order writes are sent"}>
           {mode === "live" ? "Live · demo" : mode === "dry" ? "Dry run" : "—"}
+        </span>
+        <span
+          className={`pill mode-pill ${market === "live" ? "up" : market === "degraded" ? "down" : ""}`}
+          title={market === "live" ? `Public market data from the Delta demo exchange${marketLatency ? ` (${Math.round(marketLatency)} ms)` : ""}` : market === "off" ? "Market data is off (--offline)" : "Exchange unreachable: retrying"}
+        >
+          <Icon name={market === "degraded" ? "wifiOff" : "globe"} size={12} />
+          {market === "live" ? "Delta demo" : market === "off" ? "Offline" : market === "degraded" ? "Exchange down" : "Connecting"}
         </span>
         <LivenessPill snapshot={snapshot} />
       </div>

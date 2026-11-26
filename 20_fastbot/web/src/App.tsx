@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Blotter } from "./components/Blotter";
+import { OrderBook } from "./components/OrderBook";
 import { type Command, CommandPalette, HelpDialog, StatusBar, Toasts } from "./components/Overlays";
 import { PriceChart } from "./components/PriceChart";
 import { AccountCard, PerformanceCard, RiskCard, SafetyCard } from "./components/Rail";
 import { TopBar } from "./components/TopBar";
 import { Watchlist } from "./components/Watchlist";
+import { useMarket } from "./hooks/useMarket";
 import { useNotifications } from "./hooks/useNotifications";
 import { type Tab, type Timeframe, useNow, usePrefs } from "./hooks/usePrefs";
 import { useSnapshot } from "./hooks/useSnapshot";
@@ -32,10 +34,14 @@ export function App() {
   const filterRef = useRef<HTMLInputElement>(null);
   const { toasts, dismiss } = useNotifications(snapshot);
 
-  const models = useMemo(() => symbolModels(snapshot), [snapshot]);
+  // The symbol to stream is known before the tickers arrive: the user's pick, else the bot's first symbol.
+  const botSymbols = Object.keys(snapshot?.health?.symbols ?? {}).sort();
+  const wanted = prefs.symbol ?? botSymbols[0] ?? "BTCUSD";
+  const market = useMarket(wanted, prefs.timeframe, prefs.series);
+  const models = useMemo(() => symbolModels(snapshot, market.tickers?.tickers ?? null), [snapshot, market.tickers]);
   const day = useMemo(() => dayStats(snapshot?.guard ?? null, snapshot?.health ?? null), [snapshot]);
   const equity = useMemo(() => equitySeries(snapshot?.equity ?? []), [snapshot?.equity]);
-  const selected = models.find((m) => m.symbol === prefs.symbol) ?? models.find((m) => m.position) ?? models[0] ?? null;
+  const selected = models.find((m) => m.symbol === wanted) ?? models.find((m) => m.position) ?? models[0] ?? null;
 
   const select = useCallback((s: string) => set("symbol", s), [set]);
   const step = useCallback((d: 1 | -1) => {
@@ -65,7 +71,7 @@ export function App() {
       }
       const tabIdx = ["1", "2", "3", "4"].indexOf(e.key);
       if (tabIdx >= 0) return set("tab", TABS[tabIdx]!);
-      const tfs: Timeframe[] = ["1H", "4H", "1D"];
+      const tfs: Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
       const tfStep = { ",": -1, ".": 1 }[e.key];
       if (tfStep) return set("timeframe", tfs[(tfs.indexOf(prefs.timeframe) + tfStep + tfs.length) % tfs.length]!);
       switch (e.key) {
@@ -87,7 +93,7 @@ export function App() {
   const commands = useMemo<Command[]>(() => [
     ...models.map((m) => ({ id: `sym-${m.symbol}`, label: `Go to ${m.symbol}`, group: "Symbol", icon: "activity" as const, run: () => select(m.symbol) })),
     ...TABS.map((t, i) => ({ id: `tab-${t}`, label: `Show ${t}`, group: "View", icon: "layers" as const, hint: String(i + 1), run: () => set("tab", t) })),
-    ...(["1H", "4H", "1D"] as Timeframe[]).map((tf) => ({ id: `tf-${tf}`, label: `${tf} candles`, group: "Chart", icon: "clock" as const, run: () => set("timeframe", tf) })),
+    ...(["1m", "5m", "15m", "1h", "4h", "1d"] as Timeframe[]).map((tf) => ({ id: `tf-${tf}`, label: `${tf} candles`, group: "Chart", icon: "clock" as const, run: () => set("timeframe", tf) })),
     { id: "overlays", label: `${prefs.overlays ? "Hide" : "Show"} S1 overlays`, group: "Chart", icon: "layers", hint: "o", run: () => set("overlays", !prefs.overlays) },
     { id: "theme", label: `Switch to ${prefs.theme === "dark" ? "light" : "dark"} theme`, group: "Preferences", icon: prefs.theme === "dark" ? "sun" : "moon", hint: "t", run: () => set("theme", prefs.theme === "dark" ? "light" : "dark") },
     { id: "tz", label: `Show times in ${prefs.tz === "local" ? "UTC" : "local time"}`, group: "Preferences", icon: "globe", hint: "z", run: () => set("tz", prefs.tz === "local" ? "utc" : "local") },
@@ -134,20 +140,27 @@ export function App() {
         onHelp={() => setHelp(true)}
         now={now}
         tz={prefs.tz}
+        market={market.state}
+        marketLatency={market.latencyMs}
       />
       <main className="main">
-        <Watchlist models={models} selected={selected?.symbol ?? null} onSelect={select} filter={wlFilter} onFilter={setWlFilter} searchRef={searchRef} />
+        <Watchlist models={models} selected={selected?.symbol ?? null} onSelect={select} filter={wlFilter} onFilter={setWlFilter} searchRef={searchRef} market={market.state} />
         <div className="col center">
           <PriceChart
             model={selected}
+            candles={market.candles}
+            market={market.state}
             trades={snapshot?.trades ?? []}
-            timeframe={prefs.timeframe}
-            onTimeframe={(tf) => set("timeframe", tf)}
+            resolution={prefs.timeframe}
+            onResolution={(tf) => set("timeframe", tf)}
+            series={prefs.series}
+            onSeries={(v) => set("series", v)}
             overlays={prefs.overlays}
             onOverlays={(v) => set("overlays", v)}
             tz={prefs.tz}
             theme={prefs.theme}
           />
+          <OrderBook model={selected} book={market.book} trades={market.trades} tz={prefs.tz} />
           <Blotter
             tab={prefs.tab}
             onTab={(t) => set("tab", t)}
@@ -167,7 +180,7 @@ export function App() {
           <SafetyCard snapshot={snapshot} />
         </aside>
       </main>
-      <StatusBar feed={feed} now={now} tz={prefs.tz} version={VERSION} />
+      <StatusBar feed={feed} now={now} tz={prefs.tz} version={VERSION} market={market} />
       {palette ? <CommandPalette commands={commands} onClose={() => setPalette(false)} /> : null}
       {help ? <HelpDialog onClose={() => setHelp(false)} /> : null}
       <Toasts toasts={toasts} onDismiss={dismiss} />
