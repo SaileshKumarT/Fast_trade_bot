@@ -1,15 +1,15 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-26T19:50Z (prev commit 9c58cac) U2 timeutil
+Last checkpoint: 2026-11-26T19:52Z (prev commit f7aa0eb) U3 numbers
 
 ## Next action
-U3: write 01_foundation/tests/unit/test_numbers.py (red), then src/deltabot/foundation/numbers.py.
+U4: write 01_foundation/tests/unit/test_ids.py (red), then src/deltabot/foundation/ids.py.
 
 ## Work units
 - [x] U0 plan work units (this file)
 - [x] U1 toolchain: constraints.txt, root pyproject.toml, step + testkit pyproject, root conftest.py, dev_install.ps1, .gitignore, tests/repo
 - [x] U2 timeutil.py + test_timeutil.py (tests first)
-- [ ] U3 numbers.py + test_numbers.py (tests first)
+- [x] U3 numbers.py + test_numbers.py (tests first)
 - [ ] U4 ids.py + test_ids.py (tests first)
 - [ ] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests
 - [ ] U6 config.py + config models + config/*.toml + test_config.py (tests first)

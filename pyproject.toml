@@ -6,7 +6,7 @@
 [tool.pytest.ini_options]
 minversion = "9.0"
 addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
-norecursedirs = [".venv", ".git", "var", "data", "reports", "brainstorm", "exchange_tests", "*.egg-info"]
+norecursedirs = [".*", "__pycache__", ".venv", ".git", "var", "data", "reports", "brainstorm", "exchange_tests", "*.egg-info"]
 timeout = 60
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
