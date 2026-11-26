@@ -1,13 +1,11 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (see git log) U8 test.ps1 + hooks + static 0
+Last checkpoint: 2026-11-27 (see git log) U9 gate skeleton
 
 ## Next action
-U9: write testkit/tests/test_gate.py (red: test_gate_refuses_dirty_tree, test_gate_artifact_has_required_fields,
-test_gate_artifact_records_testkit_self_test_result, pending_fixture/skip-scan tests), then
-testkit/src/deltabot/testkit/gate.py (`python -m deltabot.testkit.gate --step NN`): dirty-tree refusal, ruff,
-mypy, lint-imports, pytest (HYPOTHESIS_PROFILE=gate, junit), coverage json, cosmic-ray hook (filled in U10),
-skip/xfail scan, artifact reports/gates/NN_<UTC>.json. Run steps via injectable runner so self-tests need no tools.
+U10: cosmic-ray smoke on numbers under CPython 3.14/Windows; implement gate._mutation (cosmic-ray init/exec/
+report per critical module, score = killed / total), reach >= 90% on numbers, timeutil, ids; extend
+testkit/tests/test_gate.py with a fake-runner mutation test. If cosmic-ray cannot run, record the G12 fallback.
 
 ## Work units
 - [x] U0 plan work units (this file)
@@ -19,7 +17,7 @@ skip/xfail scan, artifact reports/gates/NN_<UTC>.json. Run steps via injectable 
 - [x] U6 config.py + config models + config/*.toml + test_config.py (tests first) (commit: "U6 config")
 - [x] U7 logging_setup.py + test_logging.py (tests first) (commit: "U7 logging")
 - [x] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0 (commit: "U8 tooling")
-- [ ] U9 testkit gate.py skeleton + self-tests (dirty-tree refusal, artifact fields, testkit self-test result)
+- [x] U9 testkit gate.py skeleton + self-tests (dirty-tree refusal, artifact fields, testkit self-test result) (commit: "U9 gate")
 - [ ] U10 cosmic-ray smoke + mutation >= 90% on numbers, timeutil, ids
 - [ ] U11 dev_install.ps1 on a clean venv (< 5 min), gate run, artifact reports/gates/01_<UTC>.json
 
@@ -60,6 +58,12 @@ skip/xfail scan, artifact reports/gates/NN_<UTC>.json. Run steps via injectable 
   runs install_hooks.ps1 on main (see shared-file requests).
 - test.ps1: fast/full/chaos/research/live-demo/all map to pytest markers over `NN_*/tests` (+ testkit/tests when
   no -Step); exit code 5 (nothing collected) counts as success; gate delegates to deltabot.testkit.gate.
+
+- Gate: all tool calls go through an injectable `Runner` (self-tests use a fake; only the dirty-tree test uses real
+  git on a tmp repo). A pytest plugin (`deltabot.testkit.gate_plugin`) records markers/outcomes per test for
+  counts-by-marker, pending_fixture accounting and the protected-skip scan. Coverage thresholds from the step's
+  `[tool.deltabot.gate]`. The artifact is written even when the gate fails (`passed: false`), never on refusal.
+  Quirk traceability is "report mode / not available" until C0 builds the quirk table.
 
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 - Config: URLs and env come only from TOML; `.env` supplies only DELTA_API_KEY / DELTA_API_SECRET (spec says the
