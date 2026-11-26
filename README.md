@@ -19,6 +19,7 @@ Engineered end to end by a team of AI agents under human technical leadership. I
   <img alt="TypeScript tests" src="https://img.shields.io/badge/vitest-32%20passing-16c784?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="Exchange" src="https://img.shields.io/badge/exchange-Delta%20demo%20(testnet)-4f8cff?style=flat-square" />
   <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-f0b90b?style=flat-square" />
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square" /></a>
 </p>
 
 [**Quick start**](#-quick-start) · [**Features**](#-features) · [**Architecture**](#-architecture) · [**Safety model**](#-safety-model) · [**Research**](#-research-the-honest-verdict) · [**How it was built**](#-how-it-was-built) · [**Roadmap**](#-roadmap)
@@ -403,6 +404,6 @@ npm run build      # type-check, then emit into src/deltabot/fastbot/static/
 
 <div align="center">
 
-<sub>Built by <a href="https://github.com/SaileshKumarT">@SaileshKumarT</a> with a team of AI agents · Charts by <a href="https://www.tradingview.com/lightweight-charts/">TradingView Lightweight Charts™</a></sub>
+<sub>Released under the <a href="LICENSE">MIT License</a> · Built by <a href="https://github.com/SaileshKumarT">@SaileshKumarT</a> with a team of AI agents · Charts by <a href="https://www.tradingview.com/lightweight-charts/">TradingView Lightweight Charts™</a></sub>
 
 </div>
