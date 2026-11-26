@@ -1,12 +1,11 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (see git log) U6 config
+Last checkpoint: 2026-11-27 (see git log) U7 logging
 
 ## Next action
-U7: write 01_foundation/tests/unit/test_logging.py (red; test_secret_never_reaches_any_handler,
-test_key_fingerprint_is_sha256_prefix_8, test_logging_nonblocking_with_slow_handler), then
-src/deltabot/foundation/logging_setup.py (configure_logging with QueueHandler/QueueListener, JSON formatter,
-rotating file, redaction filter over msg/args/extra/nested dicts/exception text; key_fingerprint).
+U8: write scripts/test.ps1 (profiles fast/full/chaos/research/gate/live-demo/all, -Step NN; PS 5.1, no &&),
+a pre-commit hook script (scripts/pre-commit.ps1 + .pre-commit-config.yaml or a git hook installer) running the
+fast profile; get `ruff check`, `ruff format --check`, `mypy` (strict) and `lint-imports` to 0 errors.
 
 ## Work units
 - [x] U0 plan work units (this file)
@@ -16,7 +15,7 @@ rotating file, redaction filter over msg/args/extra/nested dicts/exception text;
 - [x] U4 ids.py + test_ids.py (tests first) (commit: see `git log`, "U4 ids")
 - [x] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests (commit: "U5 clock")
 - [x] U6 config.py + config models + config/*.toml + test_config.py (tests first) (commit: "U6 config")
-- [ ] U7 logging_setup.py + test_logging.py (tests first)
+- [x] U7 logging_setup.py + test_logging.py (tests first) (commit: "U7 logging")
 - [ ] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0
 - [ ] U9 testkit gate.py skeleton + self-tests (dirty-tree refusal, artifact fields, testkit self-test result)
 - [ ] U10 cosmic-ray smoke + mutation >= 90% on numbers, timeutil, ids
@@ -46,6 +45,12 @@ rotating file, redaction filter over msg/args/extra/nested dicts/exception text;
   naked timers, DMS ack < ttl) are validated. Extra limits taken from J3.1/3.5/3.6/3.7 (naked A2, unknown-code D5,
   watchdog, DMS intervals, exit tactic) are in demo.toml and the hand-written oracle table.
 - `exerciser_hours_utc = [4, 16]` is a placeholder for "attended hours" (no value in the spec).
+
+- Logging: records are redacted by a filter on the root QueueHandler BEFORE enqueueing (message formatted with
+  args, extras deep-redacted, exception/stack text rendered and redacted, exc_info dropped), so every sink sees
+  only redacted data; each sink also carries the filter. configure_logging gains keyword-only extras
+  (`secrets=`, `extra_handlers=`, `console=`) plus `register_secret`, `redact_text`, `shutdown_logging`; the frozen
+  positional signature is unchanged. The leak test was verified to fail with the filter disabled.
 
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 - Config: URLs and env come only from TOML; `.env` supplies only DELTA_API_KEY / DELTA_API_SECRET (spec says the
