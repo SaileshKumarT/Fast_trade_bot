@@ -144,50 +144,14 @@ python -m deltabot.fastbot kill --flatten                           # emergency 
 
 Two processes share only files. The dashboard can **read** what the bot writes and has no way to write back.
 
-```mermaid
-flowchart LR
-    subgraph bot["🤖 bot process"]
-      RN[runner<br/>15 s loop] -->|WAL| DB[(fastbot.db)]
-      RN -->|atomic replace| HJ[health.json<br/>guard.json<br/>chart/*_1h.json]
-      RN <-->|signed REST| EX[[Delta demo<br/>exchange]]
-    end
-    subgraph srv["🔒 dashboard process · 127.0.0.1 · GET only"]
-      SN[build_snapshot<br/>SQLite mode=ro] --> API["/api/v1/snapshot<br/>ETag · 304"]
-      ST["/assets/*<br/>whitelisted · immutable"]
-    end
-    DB --> SN
-    HJ --> SN
-    subgraph ui["🖥 browser · React + TypeScript"]
-      P[poller<br/>2 s · 15 s hidden · backoff] --> M[pure view model]
-      M --> C[TradingView charts]
-      M --> T[blotter · gauges · stats]
-    end
-    API --> P
-    ST --> ui
-```
+<p align="center"><img src="docs/diagrams/architecture.svg" width="100%" alt="Architecture: the bot writes, the dashboard reads, the browser renders" /></p>
 
 <details>
 <summary><b>The trading loop, step by step</b></summary>
 
 <br/>
 
-```mermaid
-flowchart TD
-    L[Every 15 s] --> R[Reconcile: mark, position,<br/>open orders from REST]
-    R --> N{Position without<br/>a stop?}
-    N -- yes --> NS[Re-place stop; if it fails,<br/>flatten within 15 s]
-    N -- no --> G{Daily loss guard}
-    NS --> G
-    G -- LOCKED --> F[Cancel orders + flatten]
-    G -- OK --> B{New closed<br/>1h bar?}
-    B -- in position --> TR[Trail stop: only ever tightens<br/>exit on Donchian / regime / max hold]
-    B -- flat --> S[S1 signal: Donchian breakout<br/>+ 4h EMA regime + vol gate]
-    S --> Z[Size: 0.75% risk / stop distance,<br/>round DOWN, 0 = skip]
-    Z --> O[Journal client id, THEN send:<br/>IOC limit at cap + reduce-only stop]
-    O --> H[health.json + equity point]
-    TR --> H
-    F --> H
-```
+<p align="center"><img src="docs/diagrams/trading_loop.svg" width="100%" alt="The 15-second trading loop" /></p>
 
 </details>
 
@@ -268,19 +232,7 @@ Profit can't be proven on a demo exchange: its order book is synthetic, and its 
 
 I didn't ask one AI to "write a trading bot". Over one night (26–27 Nov 2026) I ran it like an engineering organisation and acted as its tech lead:
 
-```mermaid
-flowchart LR
-    U([Tech lead · me]) --> QT[Quant Trader agent]
-    U --> SD[Software Dev agent]
-    QT <-- 3 rounds of debate --> SD
-    QT & SD --> J{{Judge agent<br/>Quant Researcher}}
-    J -- binding plan --> T[Tester agent]
-    T -- 20 testability gaps --> J
-    J -- 21 build specs --> B[Builder agents<br/>parallel git worktrees]
-    T -- reviews every spec --> B
-    B --> P[Working prototype<br/>+ research verdict]
-    U -. decisions and scope cut .-> J
-```
+<p align="center"><img src="docs/diagrams/how_it_was_built.svg" width="100%" alt="How it was built: a panel of AI agents run like an engineering organisation" /></p>
 
 | | |
 |---|---|
@@ -328,27 +280,7 @@ The prototype is the fast track. The full production design is already specified
 
 <br/>
 
-```mermaid
-flowchart BT
-    F[01 foundation] --> D[02 domain]
-    D --> J[03 journal]
-    D --> RS[04 REST]
-    D --> WS[05 WebSocket]
-    D --> MD[06 market data]
-    D --> AC[07 account state]
-    AC --> PF[08 portfolio]
-    PF --> RC[09 reconciler]
-    PF --> RK[10 risk]
-    PF --> SF[11 safety]
-    D --> SIM[12 simulated exchange]
-    RK & SF & SIM & J --> EX[13 execution / OMS]
-    MD --> ST[14 strategy S1]
-    EX & ST & RC --> EN[15 deterministic engine]
-    EN --> BT[16 backtest]
-    EN --> MO[17 monitoring]
-    MO --> DB[18 dashboard]
-    BT & MO & DB --> OR[99 orchestration]
-```
+<p align="center"><img src="docs/diagrams/production_design.svg" width="100%" alt="The full design: 19 layered build steps" /></p>
 
 **Principles:**
 - REST sends actions, WebSocket brings state, and REST reconciles the two.
