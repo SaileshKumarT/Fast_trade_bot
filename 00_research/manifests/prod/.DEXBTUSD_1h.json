@@ -1,10 +1,10 @@
 {
-  "end": 1795716000,
+  "end": 1795651200,
   "qa_summary": {},
   "res": "1h",
-  "rows": 25791,
+  "rows": 25773,
   "series": ".DEXBTUSD",
-  "sha256": "594edb874929ffc529d2d473cd59a9b050ec137113a66fbb6040d90db8bff389",
+  "sha256": "33555e1d7895dc4f9073b8f5adf3d762ad3a2fbd3ccf0bfc21a81106cc7e3886",
   "source": "prod",
   "start": 1702890000
 }

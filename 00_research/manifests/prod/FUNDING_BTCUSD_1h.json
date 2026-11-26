@@ -1,10 +1,10 @@
 {
-  "end": 1795716000,
+  "end": 1795651200,
   "qa_summary": {},
   "res": "1h",
-  "rows": 3995,
+  "rows": 25767,
   "series": "FUNDING:BTCUSD",
-  "sha256": "ff5ca99370fcd6cf427a37ac721137ecb84317a20ae2ad969a9a395e9228fc5c",
+  "sha256": "72fca9515b50700e17e7d429d0611c232624b6aae33692cc2f3f86da755a4551",
   "source": "prod",
-  "start": 1781337600
+  "start": 1702904400
 }

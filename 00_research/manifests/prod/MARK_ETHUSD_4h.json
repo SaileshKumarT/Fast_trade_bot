@@ -1,10 +1,10 @@
 {
-  "end": 1795694400,
+  "end": 1795651200,
   "qa_summary": {},
   "res": "4h",
-  "rows": 6151,
+  "rows": 6148,
   "series": "MARK:ETHUSD",
-  "sha256": "8cdd068b53c1353dce2673f7cc7975b17f49939215400852bb808eb5b22321d7",
+  "sha256": "b5431683a1feb8f019ac8bc7cb83369cd42d7ed0b70d0d4d9888631e1fcfc17f",
   "source": "prod",
   "start": 1707134400
 }

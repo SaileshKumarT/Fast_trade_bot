@@ -1,10 +1,10 @@
 {
-  "end": 1795694400,
+  "end": 1795651200,
   "qa_summary": {},
   "res": "4h",
-  "rows": 6446,
+  "rows": 6443,
   "series": ".DEETHUSD",
-  "sha256": "062fe320a967799de62e9013d4b4c576bc153e8e4e9531174001bd1778ea994d",
+  "sha256": "6fb08144781a7dd89b161ae3dafab731a5402dc8dbdfc4b94bf48f6c25ea9f04",
   "source": "prod",
   "start": 1702886400
 }
