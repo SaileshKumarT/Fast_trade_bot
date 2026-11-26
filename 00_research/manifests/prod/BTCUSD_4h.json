@@ -1,0 +1,10 @@
+{
+  "end": 1795694400,
+  "qa_summary": {},
+  "res": "4h",
+  "rows": 6379,
+  "series": "BTCUSD",
+  "sha256": "b10aba6da20a124a4bfc5f6ff6b21dcf3c1216f7af435654c4c73edd75149df2",
+  "source": "prod",
+  "start": 1703851200
+}
