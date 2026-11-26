@@ -133,6 +133,7 @@ class S1Params:
     equity: float = 10_000.0  # fixed research equity (non-compounding sizing)
     funding_interval_s: int = 28800
     funding_guard_s: int = 600  # S1-R35
+    max_cost_r: float = 0.5  # S1-R40: skip if round-trip taker cost > 0.5 R
 
     def grid_key(self) -> dict[str, Any]:
         return {"donchian_n": self.donchian_n, "trail_k": self.trail_k}
@@ -321,6 +322,11 @@ def funding_guard_blocks(decision_s: int, side: int, rate: float, p: S1Params) -
     return 0 < nxt - decision_s <= p.funding_guard_s and side * rate > 0
 
 
+def cost_in_r(price: float, atr: float, p: S1Params, costs: CostModel) -> float:
+    """S1-R40: round-trip taker cost (2 fees + 2 slippages, taker entry and taker stop exit) in R units."""
+    return (2 * costs.fee + 2 * costs.slip) * price / (p.stop_k * atr)
+
+
 # --------------------------------------------------------------------------- the screen
 
 
@@ -343,7 +349,7 @@ def screen_symbol(d: SymbolData, p: S1Params, costs: CostModel | None = None, *,
     ft, fr = _funding_lookup(d.funding)
     n = len(t)
     trades: list[dict[str, Any]] = []
-    counters = {"signals": 0, "misses": 0, "skips_zero_size": 0, "funding_guard": 0}
+    counters = {"signals": 0, "misses": 0, "skips_zero_size": 0, "funding_guard": 0, "skips_cost_hurdle": 0}
 
     pos: dict[str, Any] | None = None
     pending_exit = False
@@ -424,6 +430,9 @@ def screen_symbol(d: SymbolData, p: S1Params, costs: CostModel | None = None, *,
         if side * (o[j] - cap) > 0:  # S1-R31: open beyond entry_price_cap -> miss
             counters["misses"] += 1
             continue
+        if cost_in_r(o[j], atr[i], p, costs) > p.max_cost_r:
+            counters["skips_cost_hurdle"] += 1
+            continue
         contracts = int(math.floor(p.risk_frac * p.equity / (p.stop_k * atr[i] * d.cv)))
         if contracts <= 0:
             counters["skips_zero_size"] += 1
@@ -449,7 +458,7 @@ def screen(data: list[SymbolData], p: S1Params, costs: CostModel | None = None, 
     frames = [screen_symbol(d, p, costs, **kw) for d in data]
     out = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=LEDGER_COLUMNS)
     out = out.sort_values(["exit_time", "symbol"], kind="mergesort").reset_index(drop=True)
-    for k in ("signals", "misses", "skips_zero_size", "funding_guard"):
+    for k in ("signals", "misses", "skips_zero_size", "funding_guard", "skips_cost_hurdle"):
         out.attrs[k] = int(sum(f.attrs.get(k, 0) for f in frames))
     return out
 
