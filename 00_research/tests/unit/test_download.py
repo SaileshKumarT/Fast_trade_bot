@@ -34,8 +34,8 @@ class FakeServer:
             raise httpx.ConnectError("reset", request=request)
         start, end = int(q["start"]), int(q["end"])
         assert start < 1e10 and end < 1e10
-        sel = [t for t in self.bars if start <= t <= end and t <= self.now]
-        sel = sel[-MAX_PER_CALL:][::-1]
+        lo = max(start, end - MAX_PER_CALL * H)  # observed: time window of 4000 bars ending at `end`
+        sel = [t for t in self.bars if lo <= t <= end and t <= self.now][::-1]
         res = []
         for t in sel:
             px = 100 + (t - T0) / H
@@ -60,7 +60,7 @@ def test_pages_backwards_by_end_in_4000_row_windows(tmp_path):
     assert m.rows == n
     ends = [int(c["q"]["end"]) for c in srv.calls]
     assert ends[0] == T0 + n * H
-    assert ends == sorted(ends, reverse=True) and len(ends) == 3  # 4000 + 4000 + 1502 (overlaps)
+    assert ends == sorted(ends, reverse=True) and len(ends) == 3  # windows of 4000 bars, one-bar overlaps
     assert all(int(c["q"]["start"]) == T0 for c in srv.calls)
 
 
@@ -173,3 +173,15 @@ def test_resume_after_partial_download_is_idempotent(tmp_path):
     # a second resume is a no-op
     m_again = download_candles(BASE, "BTCUSD", "1h", T0, now, tmp_path / "part.parquet", client=_client(), now_s=now)
     assert m_again.sha256 == m_full.sha256
+
+
+@pytest.mark.unit
+@respx.mock
+def test_gaps_inside_a_page_do_not_stop_the_walk(tmp_path):
+    n = 12000
+    now = T0 + n * H
+    srv = FakeServer(n, now_s=now)
+    srv.bars = [t for i, t in enumerate(srv.bars) if not (6000 <= i < 6000 + 4500) and i % 97 != 5]
+    respx.get(f"{BASE}/v2/history/candles").mock(side_effect=srv)
+    m = download_candles(BASE, "FUNDING:BTCUSD", "1h", T0, now, tmp_path / "x.parquet", client=_client(), now_s=now)
+    assert m.rows == len(srv.bars) and m.start == T0

@@ -190,16 +190,27 @@ def read_series(path: Path) -> pd.DataFrame:
 
 def _fetch_backwards(client: CandleClient, symbol: str, res: str, start_s: int, end_s: int,
                      checkpoint: Callable[[pd.DataFrame], None]) -> None:
+    """Page backwards by moving `end`.
+
+    Observed on production: the server serves the time window [end - 4000*res, end] (clipped to `start`),
+    so a page with gaps holds fewer than 4000 rows and an all-gap window is empty. Neither ends the walk;
+    only reaching `start` does.
+    """
+    res_s = REST_RESOLUTIONS[res]
     cur_end = end_s
-    while True:
+    while cur_end >= start_s:
         page = client.get_candles(symbol, res, start_s, cur_end)
-        if not page:
-            return
-        checkpoint(rows_to_frame(page))
-        oldest = min(int(r["time"]) for r in page)
-        if len(page) < MAX_PER_CALL or oldest <= start_s or oldest >= cur_end:
-            return
-        cur_end = oldest  # inclusive overlap of one bar; removed by normalise()
+        if page:
+            checkpoint(rows_to_frame(page))
+            oldest = min(int(r["time"]) for r in page)
+            if oldest <= start_s:
+                return
+            new_end = oldest  # inclusive overlap of one bar; removed by normalise()
+        else:
+            new_end = cur_end - MAX_PER_CALL * res_s
+        if new_end >= cur_end:
+            new_end = cur_end - res_s
+        cur_end = new_end
 
 
 def download_candles(base_url: str, symbol: str, resolution: str, start_s: int, end_s: int, out: Path, *,
