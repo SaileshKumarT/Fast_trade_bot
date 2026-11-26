@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (hash: see git log) U14 walkforward.py + named tests
+Last checkpoint: 2026-11-27 (hash: see git log) U15 stats.py + stat tests green (FPR 0/200, power 177/200=88.5%, reports/stat_tests.json)
 ## Next action
-U15: stats.py (t-stat, bootstrap CI, Sharpe/daily, MDD, DSR, Holm/Bonferroni, PBO-CSCV 16, block bootstrap shuffled-time, pipeline FPR/power) + tests/stat/test_stats.py (stat marker) + unit tests for dsr/pbo reporting.
+U16: on a clean tree run `python -m deltabot.research.r2` (writes trials.jsonl rows + commits them, reports/R2_preliminary.json, R2_oos_trades.csv), then write reports/R2_preliminary.md from the JSON, set Status BLOCKED.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -19,10 +19,12 @@ U15: stats.py (t-stat, bootstrap CI, Sharpe/daily, MDD, DSR, Holm/Bonferroni, PB
 - [x] U12 look-ahead suite + leak lint + timestamp audits
 - [x] U13 `S1_SPEC.md` frozen + `test_spec.py` + `reports/R3.json` (R3 gate)
 - [x] U14 `walkforward.py` + `test_walkforward.py`
-- [ ] U15 `stats.py` (t, bootstrap, DSR, Holm, PBO/CSCV, block bootstrap) + stat tests (FPR, power, shuffled)
+- [x] U15 `stats.py` (t, bootstrap, DSR, Holm, PBO/CSCV, block bootstrap) + stat tests (FPR, power, shuffled)
 - [ ] U16 preliminary R2: walk-forward on non-holdout data, trial log, `reports/R2_preliminary.md`; then BLOCKED (final R2 needs shared 02/08 definitions + 16 parity; holdout stays sealed)
 
 ## Decisions made (and why)
+- G18 pipeline validation: GBM paths vol/length-matched to prod MARK 1h (BTC sigma 0.005145 n 21349; ETH 0.007246 n 20174), full walk-forward incl. grid selection. Planted edge = AR(1) drift (phi 0.998), strength 0.09 calibrated on separate seeds to mean OOS t ~ 3 (n ~ 220).
+- Coverage not measured: pytest-cov is not installed in the worktree venv and this session may not reach PyPI (network limited to Delta public GETs).
 - Walk-forward OOS = selected variant's trades whose ENTRY is in the test quarter, from one run on all in-sample data (exits may run past the quarter end; no selection uses those rows). Selection (strict mode) re-runs every variant on data truncated at the train end and scores only trades closed before it. 'fast' mode (stat tests) is proven identical to strict in test_selection_never_reads_test_window.
 - R3: S1_SPEC.md v1.0.0 frozen, hash in reports/R3.json. Added S1-R40 cost hurdle as a filter (skip if round-trip taker cost > 0.5 R); implemented in screen before any trial.
 - Funding: charged at each 8h settlement T with entry_time < T <= exit_time, rate = latest FUNDING 1h bar closed by T (bar open T-1h), price = MARK close of that bar. The FUNDING candle value changes exactly at 00/08/16 UTC; whether it is the rate settled at T or the next one is [VERIFY] (see Questions).

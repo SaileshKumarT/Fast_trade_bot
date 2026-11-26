@@ -1,0 +1,27 @@
+{
+  "pipeline_fpr": {
+    "false_positives": 0,
+    "fpr": 0.0,
+    "mean_oos_n": 291.93,
+    "mean_t": -1.820723987921671,
+    "n_paths": 200
+  },
+  "pipeline_power": {
+    "detected": 177,
+    "mean_oos_n": 217.63,
+    "mean_t": 3.0800301062344544,
+    "n_paths": 200,
+    "power": 0.885,
+    "strength": 0.09
+  },
+  "shuffled_time_synthetic": {
+    "n": 200,
+    "p_value": 0.208955223880597,
+    "real_mean_r": -0.05560851363777734,
+    "real_n": 148,
+    "share_positive": 0.095,
+    "shuffled_mean": -0.1196824391294388,
+    "shuffled_median": -0.11694403072890117,
+    "shuffled_sd": 0.08585239378067494
+  }
+}
