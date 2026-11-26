@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import time
 from decimal import Decimal, InvalidOperation
 from html import escape
 from http import HTTPStatus
@@ -22,6 +23,25 @@ __all__ = ["make_server", "render_page", "serve"]
 
 BIND = "127.0.0.1"
 KILL_TEXT = "python -m deltabot.fastbot kill --flatten"
+
+
+HEALTH_STALE_S = 60  # 4 missed 15 s polls
+
+
+def bot_liveness(health: dict[str, Any], now_s: int) -> str:
+    """One-line verdict on whether health.json describes a running bot or a stale snapshot."""
+    if not health:
+        return "NOT RUNNING (no health.json)"
+    try:
+        age = now_s - int(health.get("ts", 0))
+    except (TypeError, ValueError):
+        return "UNKNOWN (bad health.json)"
+    if health.get("stopped"):
+        note = health.get("note")
+        return f"STOPPED {age} s ago" + (f" ({note})" if note else "")
+    if age > HEALTH_STALE_S:
+        return f"NOT RUNNING: last update {age} s ago (stale snapshot below)"
+    return f"RUNNING (updated {age} s ago)"
 
 
 def e(v: Any) -> str:
@@ -98,6 +118,7 @@ def render_page(var_dir: Path) -> str:
     status_cols = ["ts", "mode", "strategy", "equity_usd", "kill_state", "kill_flag", "entries_enabled",
                    "stopped", "loops"]
     status = _table(["field", "value"], [(k, health.get(k)) for k in status_cols]) if health else "<p>(no health.json)</p>"
+    status = f"<p><b>Bot: {e(bot_liveness(health, int(time.time())))}</b></p>" + status
     syms = health.get("symbols") or {}
     pos_cols = ["symbol", "mark", "position_size", "entry_price", "stop_price", "naked", "open_orders", "last_error"]
     pos_rows = [

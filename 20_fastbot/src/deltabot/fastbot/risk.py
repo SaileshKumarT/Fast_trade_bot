@@ -151,6 +151,11 @@ class DailyGuard:
         self._flatten = True
         self._reason = reason
 
+    def lock(self, reason: str) -> None:
+        """Manual lock (kill CLI): LOCKED + flatten, persisted; only ``unlock`` clears it."""
+        self._lock(f"manual: {reason}")
+        self._save()
+
     def record_deposit(self, amount_usd: Decimal) -> None:
         """A reload/deposit is not PnL: shift the day-start and peak baselines by the amount."""
         amt = Decimal(amount_usd)

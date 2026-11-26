@@ -39,6 +39,6 @@ To meet the deadline, the project switched at 01:52 IST to a **fast-track bot** 
 
 ## Found while running on demo (2026-11-27)
 
-- [ ] `var/health.json` keeps the last running state after the bot stops, so `status` shows a stale snapshot. Mark it `stopped` on shutdown or kill, and show its age in `status` and on the dashboard.
-- [ ] `kill --flatten` sets `kill.flag` (blocks entries) but leaves `kill_state` NORMAL. Decide whether a manual flatten should also set LOCKED, as the full plan's KillState does.
-- [ ] The trade journal does not record the exit of a trade closed by `kill --flatten` (the `trades` row keeps exit = None).
+- [x] (fixed) `var/health.json` keeps the last running state after the bot stops, so `status` shows a stale snapshot. Mark it `stopped` on shutdown or kill, and show its age in `status` and on the dashboard.
+- [x] (fixed: `kill --flatten` now sets LOCKED; plain `kill` only blocks entries) `kill --flatten` sets `kill.flag` (blocks entries) but leaves `kill_state` NORMAL. Decide whether a manual flatten should also set LOCKED, as the full plan's KillState does.
+- [x] (fixed for future flattens; the one existing open row from the 02:13 run stays as-is) The trade journal does not record the exit of a trade closed by `kill --flatten` (the `trades` row keeps exit = None).

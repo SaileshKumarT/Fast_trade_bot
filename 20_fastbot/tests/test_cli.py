@@ -31,6 +31,11 @@ class Guard:
         self.state = "LOCKED"
         self.deposits: list[Decimal] = []
         self.unlocked: list[str] = []
+        self.locked: list[str] = []
+
+    def lock(self, reason: str) -> None:
+        self.locked.append(reason)
+        self.state = "LOCKED"
 
     def record_deposit(self, amt: Decimal) -> None:
         self.deposits.append(amt)
@@ -51,6 +56,9 @@ class Rest:
 
     def get_position(self, pid: int) -> Position:
         return self.pos[pid]
+
+    def get_mark_price(self, sym: str) -> Decimal:
+        return Decimal("110")
 
     def cancel_all(self, pid: int, *, include_stops: bool = False) -> None:
         self.calls.append(("cancel_all", pid, include_stops))
@@ -94,3 +102,37 @@ def test_kill_unlock_and_deposit(wired) -> None:  # noqa: ANN001
     assert cli.main(["kill", "--record-deposit", "500"]) == 0
     assert wired.guard.deposits == [Decimal("500")]
     assert wired.rest.calls == []
+
+
+def test_kill_flatten_locks_marks_health_stopped_and_closes_journal_trade(wired) -> None:  # noqa: ANN001
+    import json
+
+    from deltabot.fastbot.journal import Journal
+
+    j = Journal(wired.tmp / "fastbot.db")
+    tid = j.open_trade("BTCUSD", "buy", 2, 1000, Decimal("100"))
+    j.close()
+    (wired.tmp / "health.json").write_text(json.dumps({"ts": 1, "stopped": False, "entries_enabled": True}))
+    assert cli.main(["kill", "--flatten"]) == 0
+    assert wired.guard.locked == ["kill --flatten"]
+    h = json.loads((wired.tmp / "health.json").read_text())
+    assert h["stopped"] is True and h["entries_enabled"] is False and h["note"] == "kill --flatten"
+    j = Journal(wired.tmp / "fastbot.db")
+    row = [t for t in j.recent("trades", 5) if t["id"] == tid][0]
+    j.close()
+    assert Decimal(row["exit_price"]) == Decimal("110") and row["reason"] == "kill_flatten"
+    assert Decimal(row["pnl_usd"]) == (Decimal("110") - Decimal("100")) * 2 * Decimal("0.001")
+
+
+def test_plain_kill_does_not_lock(wired) -> None:  # noqa: ANN001
+    assert cli.main(["kill"]) == 0
+    assert wired.guard.locked == []
+
+
+def test_bot_liveness_verdicts() -> None:
+    from deltabot.fastbot.dashboard import bot_liveness
+
+    assert bot_liveness({}, 100).startswith("NOT RUNNING")
+    assert bot_liveness({"ts": 90, "stopped": False}, 100).startswith("RUNNING")
+    assert bot_liveness({"ts": 0, "stopped": False}, 100).startswith("NOT RUNNING: last update 100 s ago")
+    assert bot_liveness({"ts": 90, "stopped": True, "note": "kill"}, 100) == "STOPPED 10 s ago (kill)"

@@ -23,7 +23,9 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
+from .dashboard import bot_liveness
 from .journal import Journal, load_last_run_id, save_last_run_id
+from .runner import atomic_write_json
 
 __all__ = ["main"]
 
@@ -177,9 +179,10 @@ def cmd_status(args: argparse.Namespace) -> int:
                      f" stop_type={o.stop_order_type} limit={o.limit_price} stop={o.stop_price} state={o.state}")
     finally:
         rest.close()
-    health = var_dir / "health.json"
-    if health.exists():
-        _out(f"health.json: {health.read_text(encoding='utf-8')}")
+    health_data = _read_health(var_dir)
+    _out(f"bot: {bot_liveness(health_data, int(_clock()))}")
+    if health_data:
+        _out(f"health.json (last snapshot): {json.dumps(health_data, indent=1)}")
     db = var_dir / DB_FILE
     if db.exists():
         j = Journal(db)
@@ -189,6 +192,35 @@ def cmd_status(args: argparse.Namespace) -> int:
         finally:
             j.close()
     return 0
+
+
+def _read_health(var_dir: Path) -> dict[str, Any]:
+    try:
+        data = json.loads((var_dir / "health.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _mark_health_stopped(var_dir: Path, note: str) -> None:
+    """Make health.json say the bot is stopped, so status/dashboard never show a stale 'running' snapshot."""
+    data = _read_health(var_dir)
+    if not data:
+        return
+    data.update(stopped=True, entries_enabled=False, kill_flag=True, note=note, ts=int(_clock()))
+    atomic_write_json(var_dir / "health.json", data)
+
+
+def _journal_trade_exit(journal: Journal, rest: Any, sym: str, contract_value: Decimal, reason: str) -> None:
+    """Close the journal's open trade for ``sym`` at the current mark (approximate, like the runner)."""
+    t = journal.open_trade_for(sym)
+    if t is None:
+        return
+    mark = rest.get_mark_price(sym)
+    signed = t["size"] if t["side"] == "buy" else -t["size"]
+    pnl = None if t["entry_price"] is None else (mark - t["entry_price"]) * signed * contract_value
+    journal.close_trade(t["id"], int(_clock()), mark, pnl, reason)
+    _out(f"  journal: trade {t['id']} closed at ~{mark} pnl~{pnl}")
 
 
 def cmd_kill(args: argparse.Namespace) -> int:
@@ -211,6 +243,9 @@ def cmd_kill(args: argparse.Namespace) -> int:
         if not args.flatten:
             return 0
     flag.write_text(f"killed at {int(_clock())}\n", encoding="ascii")
+    if args.flatten:
+        guard.lock("kill --flatten")
+    _mark_health_stopped(var_dir, "kill --flatten" if args.flatten else "kill")
     _out(f"kill.flag written ({flag}); a running bot stops entering. kill_state={guard.state}")
     if not args.flatten:
         return 0
@@ -234,6 +269,7 @@ def cmd_kill(args: argparse.Namespace) -> int:
                         _out(f"  !! {sym} still has position {after.size}; stops kept in place")
                         rc = 1
                         continue
+                    _journal_trade_exit(journal, rest, sym, p.contract_value, "kill_flatten")
                 rest.cancel_all(p.id, include_stops=True)
                 _out(f"  {sym}: flat, orders cancelled")
             except Exception as exc:

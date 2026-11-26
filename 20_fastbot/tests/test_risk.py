@@ -126,3 +126,19 @@ def test_guard_state_file_written_atomically(tmp_path):
     g = guard(tmp_path)
     g.update(D(10000), ts(2026, 11, 26))
     assert [p.name for p in tmp_path.iterdir()] == ["guard.json"]  # no temp leftovers
+
+
+def test_manual_lock_persists_and_needs_unlock(tmp_path) -> None:  # noqa: ANN001
+    from decimal import Decimal as D
+
+    from deltabot.fastbot.risk import DailyGuard, KillState
+
+    path = tmp_path / "guard.json"
+    g = DailyGuard(path, D("-0.025"), D("-0.04"), D("-0.12"))
+    g.update(D("200"), 1_000)
+    g.lock("kill --flatten")
+    assert g.state is KillState.LOCKED and g.must_flatten() and not g.can_enter()
+    g2 = DailyGuard(path, D("-0.025"), D("-0.04"), D("-0.12"))
+    assert g2.state is KillState.LOCKED
+    g2.unlock("reviewed")
+    assert g2.state is KillState.NORMAL and g2.can_enter()
