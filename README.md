@@ -15,8 +15,8 @@ Engineered end to end by a team of AI agents under human technical leadership. I
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-WAL-003B57?style=flat-square&logo=sqlite&logoColor=white" />
 </p>
 <p>
-  <img alt="Python tests" src="https://img.shields.io/badge/pytest-156%20passing-16c784?style=flat-square&logo=pytest&logoColor=white" />
-  <img alt="TypeScript tests" src="https://img.shields.io/badge/vitest-32%20passing-16c784?style=flat-square&logo=vitest&logoColor=white" />
+  <img alt="Python tests" src="https://img.shields.io/badge/pytest-183%20passing-16c784?style=flat-square&logo=pytest&logoColor=white" />
+  <img alt="TypeScript tests" src="https://img.shields.io/badge/vitest-39%20passing-16c784?style=flat-square&logo=vitest&logoColor=white" />
   <img alt="Exchange" src="https://img.shields.io/badge/exchange-Delta%20demo%20(testnet)-4f8cff?style=flat-square" />
   <img alt="Status" src="https://img.shields.io/badge/status-working%20prototype-f0b90b?style=flat-square" />
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square" /></a>
@@ -58,19 +58,21 @@ Engineered end to end by a team of AI agents under human technical leadership. I
 
 ## ⚡ Quick start
 
-Explore the terminal in about 30 seconds. You need **no API keys and no exchange account**:
+Open the live terminal in about 30 seconds. Market data comes from public endpoints, so you need **no API keys and no exchange account**:
 
 ```bash
 git clone https://github.com/SaileshKumarT/Fast_trade_bot.git
 cd Fast_trade_bot
 python -m venv .venv && .venv/Scripts/pip install -e 01_foundation -e 20_fastbot
-.venv/Scripts/python -m deltabot.fastbot dashboard --demo
+.venv/Scripts/python -m deltabot.fastbot dashboard
 ```
 
-Open **http://127.0.0.1:8765**. `--demo` serves a seeded simulation labelled **SIMULATED**. It never touches the exchange or the real `var/` directory.
+Open **http://127.0.0.1:8765**. You get the **live Delta demo market**: every perpetual, candles from 1m to 1D, the order book and the trade tape. As soon as the bot runs (next section), its positions, stops, orders, trades and equity appear on the same screen.
+
+`--offline` turns market data off. `--demo` serves a seeded simulation labelled **SIMULATED**, for exploring the bot panels without a bot.
 
 > [!TIP]
-> Press <kbd>Ctrl</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for every keyboard shortcut. A URL like `/?theme=light&tab=trades&tf=4H` opens straight to a view.
+> Press <kbd>Ctrl</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for every keyboard shortcut. A URL like `/?symbol=ETHUSD&tf=15m&series=mark&tab=trades` opens straight to a view.
 
 <details>
 <summary><b>Run the bot against the Delta demo exchange</b></summary>
@@ -86,7 +88,7 @@ python -m deltabot.fastbot status                                   # equity, po
 python -m deltabot.fastbot run --mode dry                           # default: everything runs except order writes
 python -m deltabot.fastbot run --mode live --strategy exerciser     # 1-contract round trips on SOLUSD
 python -m deltabot.fastbot test-trade --symbol SOLUSD --yes         # one protected entry, hold, close
-python -m deltabot.fastbot dashboard                                # read-only terminal on 127.0.0.1:8765
+python -m deltabot.fastbot dashboard                                # live terminal on 127.0.0.1:8765 (run alongside)
 python -m deltabot.fastbot kill --flatten                           # emergency stop (works with the bot stopped)
 ```
 
@@ -115,9 +117,11 @@ python -m deltabot.fastbot kill --flatten                           # emergency 
 </td>
     <td valign="top">
 
-- Watchlist with live marks, tick flashes and sparklines
-- TradingView candles at 1H, 4H and 1D, with S1's Donchian and EMA overlays
-- Entry, exit, stop and mark drawn on the chart
+- **Live Delta demo market**: all perpetuals with last, mark, 24h change, volume and range
+- TradingView candles from 1m to 1D, last or mark price, with the newest bar updating live
+- Header stats: mark, index, 24h high/low and volume, open interest, funding
+- L2 order book with depth bars, plus the live trade tape
+- The **bot's** entries, exits, stop and entry lines drawn on the market chart, with S1's Donchian and EMA overlays
 - Sortable, filterable blotter: positions, orders, trades and journal
 - Equity curve, risk-limit gauges and performance statistics
 - Command palette, shortcuts, toasts, dark and light themes, phone layout
@@ -160,6 +164,8 @@ Two processes share only files. The dashboard can **read** what the bot writes a
 | Decision | Why |
 |---|---|
 | One JSON snapshot per poll, with an ETag that ignores clock fields | An idle bot costs the browser a `304` with an empty body |
+| Market data is proxied by the dashboard server, cached per key with single-flight fetches | The browser talks only to `127.0.0.1` (CSP `connect-src 'self'`), and many tabs cost the exchange one request per 2–30 s |
+| Public endpoints only, and only `https://*.testnet.deltaex.org` | No keys can leak and production can't be reached by mistake |
 | Decimals travel as strings and are parsed only for display | Money is never rounded on the server |
 | A pure view model (`web/src/lib/metrics.ts`) | P&L, stop distance, drawdown and profit factor are unit-tested against hand-computed tables |
 | The UI build is compiled into the Python package | No Node.js at runtime. The whole UI is about 120 KB gzipped |
@@ -178,7 +184,7 @@ Two processes share only files. The dashboard can **read** what the bot writes a
 | **Kill switch** | `kill --flatten` works even when the bot is not running |
 | **Defaults** | Dry mode by default. Live writes need an explicit `--mode live` |
 | **Secrets** | Only the config loader reads `.env`. Logs redact keys and signatures |
-| **Dashboard** | Loopback bind · GET/HEAD only (otherwise 405) · foreign `Host` gets 421 · SQLite `mode=ro` · strict CSP · JSON escapes `<>&` · static files from a whitelist |
+| **Dashboard** | Loopback bind · GET/HEAD only (otherwise 405) · foreign `Host` gets 421 · SQLite `mode=ro` · strict CSP · JSON escapes `<>&` · static files from a whitelist · market data from public demo endpoints only, never with keys |
 
 <details>
 <summary><b>Proof from the live demo run</b> (verbatim bot output, abridged)</summary>
@@ -250,7 +256,7 @@ I didn't ask one AI to "write a trading bot". Over one night (26–27 Nov 2026) 
 | Artifact | Size |
 |---|---|
 | Working prototype | about 2,500 lines of Python plus a TypeScript terminal |
-| Tests | 156 Python + 32 TypeScript in the prototype · 124/125 foundation · 58/59 research (the 2 known failures are documented in `TODO_LATER.md`) |
+| Tests | 183 Python + 39 TypeScript in the prototype · 124/125 foundation · 58/59 research (the 2 known failures are documented in `TODO_LATER.md`) |
 | Design record | about 68,000 words of debate, rulings and test strategy (`brainstorm/`) |
 | Build specs | 21 self-contained `CLAUDE.md` specs, about 44,000 words |
 | History | 55 commits, a checkpoint after every unit of work |
@@ -299,7 +305,7 @@ Fast_trade_bot/
 ├── 20_fastbot/                 ★ working prototype: exchange client, S1, risk, runner, journal, CLI
 │   ├── src/deltabot/fastbot/   Python package (the dashboard serves the prebuilt UI from static/)
 │   ├── web/                    trading terminal: React 18 · TypeScript · Vite · lightweight-charts · Vitest
-│   └── tests/                  156 pytest tests, no network
+│   └── tests/                  183 pytest tests, no network (the exchange is mocked)
 ├── 01_foundation/              config + demo-only URL guard, Decimal, client ids, clock, redacting logs
 ├── 00_research/                data pipeline, frozen S1 spec, walk-forward, statistics
 ├── 02_domain/ … 18_dashboard/  full production design, one buildable spec per step

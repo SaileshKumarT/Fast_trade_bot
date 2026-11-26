@@ -100,7 +100,7 @@ class Svg:
                f'<rect x="0.5" y="0.5" width="{self.w - 1}" height="{self.h - 1}" rx="14" fill="{BG}" stroke="{LINE}"/>'
                f'<rect x="1" y="1" width="{self.w - 2}" height="{self.h - 2}" rx="14" fill="url(#grid)"/>'
                + "".join(self.parts) + "".join(self.top) + "</svg>\n")
-        (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
+        (OUT / f"{name}.svg").write_bytes(svg.encode("utf-8"))  # bytes: LF on every OS
 
 
 # ================================================================================================ how it was built
@@ -150,7 +150,7 @@ def how_it_was_built() -> None:
     s.path([(1014, 290), (1014, 438)], GREY, head=False)
     s.path([(1014, 306), (1030, 306)], GREEN)
     s.path([(1014, 422), (1030, 422)], AMBER)
-    s.card(1032, 256, 216, 100, GREEN, "Working prototype", ["real orders on the demo,", "156 + 32 tests green"],
+    s.card(1032, 256, 216, 100, GREEN, "Working prototype", ["real orders on the demo,", "183 + 39 tests green"],
            badge=("shipped", GREEN))
     s.card(1032, 372, 216, 100, AMBER, "Research verdict", ["walk-forward on real data:", "no edge, reported honestly"])
 
@@ -161,7 +161,7 @@ def how_it_was_built() -> None:
 
 # ================================================================================================ architecture
 def architecture() -> None:
-    s = Svg(1280, 600, "ARCHITECTURE", "Two processes that share only files: the dashboard can read, never write")
+    s = Svg(1280, 600, "ARCHITECTURE", "The bot trades. The dashboard only reads: the bot's files and the live public market")
     s.group(32, 108, 360, 400, "BOT PROCESS · WRITES", GREEN)
     s.group(460, 108, 360, 400, "DASHBOARD PROCESS · 127.0.0.1 · GET ONLY", AMBER)
     s.group(888, 108, 360, 400, "BROWSER · REACT + TYPESCRIPT", BLUE)
@@ -179,7 +179,10 @@ def architecture() -> None:
     s.card(220, 384, 152, 96, TEAL, "*.json files", ["health · guard", "chart/*_1h"], mono_title=True, size=13.5)
 
     # dashboard
-    s.card(480, 148, 320, 64, RED, "Guards", ["Host check 421 · non-GET 405 · strict CSP"])
+    s.card(480, 148, 320, 64, GREY, "Market proxy", ["tickers · candles · book · trades · cached"])
+    s.path([(372, 180), (478, 180)], GREY)
+    s.pill(425, 160, "public GET", MUTED)
+    s.text(425, 200, "no keys", 11, DIM, anchor="middle")
     s.card(480, 252, 320, 76, AMBER, "build_snapshot()", ["SQLite mode=ro · decimals as strings"],
            mono_title=True)
     s.path([(372, 432), (420, 432), (420, 290), (478, 290)], AMBER)
@@ -189,8 +192,10 @@ def architecture() -> None:
            mono_title=True)
 
     # browser
-    s.path([(800, 432), (844, 432), (844, 180), (906, 180)], BLUE)
-    s.pill(844, 306, "JSON", BLUE, mono=True)
+    s.path([(800, 166), (906, 166)], GREY)
+    s.pill(844, 146, "3 s", MUTED, mono=True)
+    s.path([(800, 432), (852, 432), (852, 196), (906, 196)], BLUE)
+    s.pill(852, 306, "JSON", BLUE, mono=True)
     s.card(908, 148, 320, 64, BLUE, "Poller", ["2 s visible · 15 s hidden · backoff"])
     s.path([(1068, 214), (1068, 250)], PURPLE)
     s.card(908, 252, 320, 76, PURPLE, "Pure view model", ["P&L · stops · drawdown · unit-tested"])
@@ -199,7 +204,7 @@ def architecture() -> None:
     s.card(908, 384, 152, 96, GREEN, "Charts", ["TradingView", "candles + overlays"])
     s.card(1076, 384, 152, 96, GREEN, "Panels", ["blotter · gauges", "stats · palette"])
 
-    s.pill(640, 536, "no write route exists: POST · PUT · DELETE → 405", RED)
+    s.pill(640, 536, "no write route · non-GET → 405 · foreign Host → 421 · strict CSP · demo hosts only", RED)
     s.footer("~120 KB gzipped UI compiled into the Python package · no Node.js at runtime · display can never "
              "block trading")
     s.save("architecture")
