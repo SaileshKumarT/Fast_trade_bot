@@ -26,7 +26,7 @@ def test_D_scientific_notation() -> None:
 @pytest.mark.ref("§24.3:mixed_numeric_types")
 def test_D_from_float_goes_through_str() -> None:
     assert D(0.1) == Decimal("0.1")
-    assert D(0.1) != Decimal(0.1)
+    assert D(0.1) != Decimal(0.1)  # noqa: RUF032 - the float path is the point
     assert D(60647.5) == Decimal("60647.5")
     assert D(7) == Decimal(7)
     assert D("60647.5") == Decimal("60647.5")
@@ -51,8 +51,12 @@ def test_D_rejects_garbage_bool_and_non_finite() -> None:
 
 def test_json_loads_parse_float_decimal() -> None:
     got = json_loads('{"c":60647.5,"o":"60647.5","v":1.43224E+6,"n":[0.1,-2.50]}')
-    assert got == {"c": Decimal("60647.5"), "o": "60647.5", "v": Decimal("1432240"),
-                   "n": [Decimal("0.1"), Decimal("-2.50")]}
+    assert got == {
+        "c": Decimal("60647.5"),
+        "o": "60647.5",
+        "v": Decimal("1432240"),
+        "n": [Decimal("0.1"), Decimal("-2.50")],
+    }
     assert type(got["c"]) is Decimal
     assert type(got["n"][1]) is Decimal
     # NaN / Infinity would become float: refused
@@ -69,8 +73,15 @@ def test_json_loads_int_stays_int() -> None:
 
 
 def test_json_dumps_compact_no_spaces_decimal_as_string() -> None:
-    body = {"product_id": 84, "size": 1, "side": "buy", "limit_price": Decimal("60647.5"),
-            "stop_price": Decimal("6.0E+4"), "reduce_only": False, "x": None}
+    body = {
+        "product_id": 84,
+        "size": 1,
+        "side": "buy",
+        "limit_price": Decimal("60647.5"),
+        "stop_price": Decimal("6.0E+4"),
+        "reduce_only": False,
+        "x": None,
+    }
     assert json_dumps_compact(body) == (
         '{"product_id":84,"size":1,"side":"buy","limit_price":"60647.5",'
         '"stop_price":"60000","reduce_only":false,"x":null}'
@@ -96,10 +107,16 @@ def test_canonical_json_sorted_keys_no_exponent() -> None:
     out = canonical_json(obj)
     assert out == b'{"a":{"y":[1,2],"z":"0.0000001"},"b":["100000",2,"s",null,true]}'
     assert b"E" not in out and b"e+" not in out
-    assert canonical_json({"k": chr(0xE9)}) == b"{\"k\":\"" + bytes([92]) + b"u00e9\"}"
+    assert canonical_json({"k": chr(0xE9)}) == b'{"k":"' + bytes([92]) + b'u00e9"}'
     # determinism hazards are refused rather than serialised
-    for bad in ({"x": 0.1}, {"x": {1, 2}}, {1: "int key"}, {"x": object()}, {"x": Decimal("sNaN")},
-                {"x": Decimal("Infinity")}):
+    for bad in (
+        {"x": 0.1},
+        {"x": {1, 2}},
+        {1: "int key"},
+        {"x": object()},
+        {"x": Decimal("sNaN")},
+        {"x": Decimal("Infinity")},
+    ):
         with pytest.raises((TypeError, ValueError)):
             canonical_json(bad)
 
@@ -112,8 +129,9 @@ def test_canonical_json_negative_zero_is_zero() -> None:
     assert canonical_json({"q": Decimal("-0")}) == canonical_json({"q": Decimal("0")})
 
 
-_decimals = st.decimals(allow_nan=False, allow_infinity=False, places=None,
-                        min_value=Decimal("-1e12"), max_value=Decimal("1e12"))
+_decimals = st.decimals(
+    allow_nan=False, allow_infinity=False, places=None, min_value=Decimal("-1e12"), max_value=Decimal("1e12")
+)
 _leaves = st.none() | st.booleans() | st.integers() | st.text(max_size=8) | _decimals
 _json = st.recursive(
     _leaves,

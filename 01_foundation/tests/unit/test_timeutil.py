@@ -81,7 +81,10 @@ def test_parse_order_ts_rejects_ms_ambiguity() -> None:
 
 
 @pytest.mark.property
-@given(ts=st.integers(min_value=-(10**17), max_value=10**17), res=st.sampled_from([1, 60, 300, 900, 3600, 14400, 86400]))
+@given(
+    ts=st.integers(min_value=-(10**17), max_value=10**17),
+    res=st.sampled_from([1, 60, 300, 900, 3600, 14400, 86400]),
+)
 def test_floor_to_resolution_property(ts: int, res: int) -> None:
     f = tu.floor_to_resolution(ts, res)
     step = res * 1_000_000
@@ -101,7 +104,10 @@ def test_floor_to_resolution_examples_and_errors() -> None:
 
 def test_to_us() -> None:
     assert tu.to_us(DT_2024) == 1725865012000000
-    assert tu.to_us(datetime(2024, 9, 9, 12, 26, 52, 7, tzinfo=timezone(timedelta(hours=5, minutes=30)))) == 1725865012000007
+    assert (
+        tu.to_us(datetime(2024, 9, 9, 12, 26, 52, 7, tzinfo=timezone(timedelta(hours=5, minutes=30))))
+        == 1725865012000007
+    )
     with pytest.raises(ValueError):
         tu.to_us(datetime(2024, 9, 9))  # noqa: DTZ001 - naive on purpose
 

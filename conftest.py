@@ -39,9 +39,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     live_ok = bool(config.getoption("--live-demo")) and os.environ.get("DELTABOT_LIVE_DEMO") == "1"
     for item in items:
         if item.get_closest_marker("live_demo") is not None and not live_ok:
-            item.add_marker(
-                pytest.mark.skip(reason="live_demo needs --live-demo AND DELTABOT_LIVE_DEMO=1")
-            )
+            item.add_marker(pytest.mark.skip(reason="live_demo needs --live-demo AND DELTABOT_LIVE_DEMO=1"))
         if item.get_closest_marker("slow") is not None and item.get_closest_marker("timeout") is None:
             item.add_marker(pytest.mark.timeout(300))
         pending = item.get_closest_marker("pending_fixture")

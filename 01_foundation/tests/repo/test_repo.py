@@ -15,9 +15,7 @@ pytestmark = pytest.mark.unit
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True
-    ).stdout
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
 
 
 def test_git_repo_exists_and_clean_at_gate() -> None:
@@ -36,9 +34,25 @@ def test_constraints_all_pinned_exact() -> None:
         assert re.fullmatch(r"[A-Za-z0-9_.\-]+==[0-9][A-Za-z0-9_.+\-]*", req), f"not an exact pin: {req!r}"
         names.add(req.split("==")[0].lower().replace("_", "-"))
     required = {
-        "pydantic", "httpx", "websockets", "python-dotenv",
-        "pytest", "pytest-asyncio", "pytest-timeout", "pytest-cov", "hypothesis", "respx", "psutil",
-        "cosmic-ray", "ruff", "mypy", "import-linter", "pyarrow", "pandas", "numpy", "hatchling",
+        "pydantic",
+        "httpx",
+        "websockets",
+        "python-dotenv",
+        "pytest",
+        "pytest-asyncio",
+        "pytest-timeout",
+        "pytest-cov",
+        "hypothesis",
+        "respx",
+        "psutil",
+        "cosmic-ray",
+        "ruff",
+        "mypy",
+        "import-linter",
+        "pyarrow",
+        "pandas",
+        "numpy",
+        "hatchling",
     }
     assert required <= names, f"missing pins: {sorted(required - names)}"
     pins = {r.split("==")[0].lower(): r.split("==")[1] for r in reqs}
@@ -53,8 +67,15 @@ def test_gitignore_covers_var_data_env() -> None:
         for ln in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         if ln.strip() and not ln.startswith("#")
     }
-    for needed in (".env", ".venv/", "var/", "data/", ".hypothesis/", "reports/gates/*.tmp",
-                   "exchange_tests/results/"):
+    for needed in (
+        ".env",
+        ".venv/",
+        "var/",
+        "data/",
+        ".hypothesis/",
+        "reports/gates/*.tmp",
+        "exchange_tests/results/",
+    ):
         assert needed in patterns, needed
     # and git itself agrees
     for path in (".env", "var/x.db", "data/x.parquet", ".hypothesis/x", "reports/gates/a.tmp"):
