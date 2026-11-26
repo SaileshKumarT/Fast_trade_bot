@@ -1,13 +1,12 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (see git log) U5 clock + testkit clocks
+Last checkpoint: 2026-11-27 (see git log) U6 config
 
 ## Next action
-U6: write 01_foundation/tests/unit/test_config.py (red, names from CLAUDE.md "test_config.py"), then
-src/deltabot/foundation/config.py (Settings, RiskLimits, SafetyConfig, DmsConfig, ExecutionConfig, Paths,
-ConfigError, load_settings with URL guard; .env read only via python-dotenv `dotenv_values` on an explicit path),
-config/demo.toml (every limit in the CLAUDE.md table), config/strategies/s1.toml, config/error_codes.toml.
-Tests use tmp_path .env files with fake keys; never open the real .env.
+U7: write 01_foundation/tests/unit/test_logging.py (red; test_secret_never_reaches_any_handler,
+test_key_fingerprint_is_sha256_prefix_8, test_logging_nonblocking_with_slow_handler), then
+src/deltabot/foundation/logging_setup.py (configure_logging with QueueHandler/QueueListener, JSON formatter,
+rotating file, redaction filter over msg/args/extra/nested dicts/exception text; key_fingerprint).
 
 ## Work units
 - [x] U0 plan work units (this file)
@@ -16,7 +15,7 @@ Tests use tmp_path .env files with fake keys; never open the real .env.
 - [x] U3 numbers.py + test_numbers.py (tests first)
 - [x] U4 ids.py + test_ids.py (tests first) (commit: see `git log`, "U4 ids")
 - [x] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests (commit: "U5 clock")
-- [ ] U6 config.py + config models + config/*.toml + test_config.py (tests first)
+- [x] U6 config.py + config models + config/*.toml + test_config.py (tests first) (commit: "U6 config")
 - [ ] U7 logging_setup.py + test_logging.py (tests first)
 - [ ] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0
 - [ ] U9 testkit gate.py skeleton + self-tests (dirty-tree refusal, artifact fields, testkit self-test result)
@@ -38,7 +37,21 @@ Tests use tmp_path .env files with fake keys; never open the real .env.
   virtual time. VirtualSleeper.sleep advances instantly and yields once via a bare-yield awaitable (no asyncio.sleep).
 - Root conftest gains `manual_clock` and `sleeper` fixtures (testkit "Root fixtures"), importing testkit lazily.
 
+- Config models: every number is StrictInt or Decimal; TOML is parsed with `parse_float=Decimal` and a
+  BeforeValidator refuses float/bool, so no float can reach a limit. Models are frozen + extra="forbid".
+  `ConfigError(Exception)` (not ValueError) so it propagates out of pydantic validators unchanged. The URL guard is
+  a Settings model validator, so even a directly constructed Settings is guarded; env=live additionally needs a
+  validation context that only load_settings(live_flag=True, live.toml) sets. Relative paths resolve against
+  the parent of the TOML file's folder (the project root). Ordering invariants (bands, loss limits, skew,
+  naked timers, DMS ack < ttl) are validated. Extra limits taken from J3.1/3.5/3.6/3.7 (naked A2, unknown-code D5,
+  watchdog, DMS intervals, exit tactic) are in demo.toml and the hand-written oracle table.
+- `exerciser_hours_utc = [4, 16]` is a placeholder for "attended hours" (no value in the spec).
+
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
+- Config: URLs and env come only from TOML; `.env` supplies only DELTA_API_KEY / DELTA_API_SECRET (spec says the
+  .env holds those two; `.env.example` trimmed accordingly so .env can never redirect the bot to another host).
+- `config/research.toml` NOT created here: BUILD_STATE assigns it to 00_research in wave 1.
+- `config/strategies/s1.toml` is a placeholder (`spec_version = "unfrozen"`) until S1_SPEC.md is frozen (R3, step 14).
 
 ## Requests for shared files (orchestrator merges at the end of the wave)
 

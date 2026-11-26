@@ -1,0 +1,3 @@
+# S1 strategy parameters. Placeholder until 00_research freezes S1_SPEC.md (R3); 14_strategy fills it in.
+# This file is hashed into every decision (A4), so any edit changes the parameter hash.
+spec_version = "unfrozen"

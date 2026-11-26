@@ -1,0 +1,103 @@
+# deltabot runtime settings for the Delta Exchange DEMO (testnet).
+# Loaded only by deltabot.foundation.config.load_settings. Secrets are NOT here: DELTA_API_KEY and
+# DELTA_API_SECRET come from .env. Every number is an int or a decimal (parsed as Decimal, never float).
+# Sources: 01_foundation/CLAUDE.md "Config files", brainstorm/07 J§3 and §4 10_risk / 11_safety.
+
+env = "demo"
+rest_url = "https://cdn-ind.testnet.deltaex.org"
+ws_public_url = "wss://socket-ind-pub.testnet.deltaex.org"
+ws_private_url = "wss://socket-ind.testnet.deltaex.org"
+user_agent = "deltabot/0.1"
+bot_tag = "dbt"
+symbols = ["BTCUSD", "ETHUSD"]
+exerciser_symbol = "SOLUSD"
+strategy_params_path = "config/strategies/s1.toml"
+error_codes_path = "config/error_codes.toml"
+
+[risk]
+# sizing (fractions of equity; cost hurdle as a fraction of 1R)
+risk_per_trade = 0.0075
+cost_hurdle_r = 0.15
+entry_band = 0.02        # entry_price_cap within +-2% of mark
+hard_limit_band = 0.05   # any limit price within +-5% of mark
+stop_band = 0.15         # stop within +-15% of mark
+# leverage and margin
+leverage = 5
+margin_mode = "isolated"
+auto_topup = false
+liquidation_buffer = 3   # |entry - est_liq| >= 3 x |entry - stop|
+# exposure (multiples of equity; correlated in R)
+max_gross_exposure = 3
+max_symbol_exposure = 2
+max_correlated_risk_r = 1.5
+# loss limits (day PnL / drawdown as fractions of equity)
+daily_stop = -0.025      # KillState DAY_STOP
+flatten_at = -0.04       # FLATTENING -> LOCKED
+drawdown_lock = -0.12    # LOCKED
+# throttles
+loss_streak_len = 6
+loss_streak_multiplier = 0.5
+# size caps
+max_contracts_per_position = 1    # M8-M9
+max_contracts_hard_ceiling = 20   # M10
+reference_equity_usd = 10000      # audit size (J3.7 #1)
+
+[safety]
+# runaway guard
+runaway_max_placements_per_min = 10
+runaway_max_identical_rejects = 3
+# freshness (J3.7 #2)
+mark_max_age_s = 6
+ob_l1_max_age_s = 10
+ws_heartbeat_max_age_s = 15
+reconcile_max_age_s = 120
+skew_warn_s = 1
+skew_block_s = 2
+loop_lag_max_s = 2
+# guards
+index_divergence = 0.01
+maintenance_lead_min = 30
+post_auction_clean_bars = 2
+funding_guard_min = 10
+# timers
+reconcile_interval_s = 45
+heartbeat_row_interval_s = 5
+# naked position (A2)
+naked_replace_after_s = 5
+naked_flatten_after_s = 15
+naked_flatten_attempts = 3
+naked_flatten_interval_s = 2
+naked_flatten_band = 0.01
+# unknown error codes (D5)
+unknown_code_cooloff_bars = 4
+unknown_code_window_h = 24
+unknown_code_max_in_window = 3
+unknown_cancel_resolve_s = 60
+read_retry_backoff_s = [0.5, 1, 2, 4]
+# external watchdog (J3.1, 11_safety)
+watchdog_poll_s = 10
+watchdog_bot_stale_s = 60
+watchdog_self_stale_s = 120
+
+[dms]
+policy = "off"
+armed_ack_interval_s = 10
+armed_ttl_s = 30
+armed_long_ack_interval_s = 30
+armed_long_ttl_s = 180
+liveness_max_age_s = 5
+
+[execution]
+entry_tactic = "ioc_at_cap"
+exit_first_band = 0.005
+exit_retry_band = 0.01
+exit_retry_attempts = 2
+ioc_fallback_cancel_after_s = 3
+exerciser_attended_only = true
+exerciser_hours_utc = [4, 16]   # 09:30-21:30 IST; the operator adjusts to the attended window
+
+[paths]
+var_dir = "var"
+journal_dir = "var/journal"
+log_dir = "var/log"
+reports_dir = "reports"
