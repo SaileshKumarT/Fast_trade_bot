@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deltabot-testkit"
+version = "0.1.0"
+description = "deltabot shared dev-only test infrastructure (never imported by production code)"
+requires-python = ">=3.14"
+dependencies = ["deltabot-foundation", "pytest", "hypothesis"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deltabot"]
+dev-mode-dirs = ["src"]  # plain .pth editable install (no `editables` dep)
+
+[tool.deltabot]
+depends_on = ["foundation"]

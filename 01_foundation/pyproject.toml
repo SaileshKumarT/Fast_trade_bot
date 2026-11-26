@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "deltabot-foundation"
+version = "0.1.0"
+description = "deltabot step 01: config + URL guard, time units, Decimal, canonical_json, cids, Clock/Sleeper, redacting logs"
+requires-python = ">=3.14"
+dependencies = ["pydantic", "python-dotenv"]
+
+[tool.hatch.build.targets.wheel]
+# PEP 420 namespace: there is NO src/deltabot/__init__.py.
+packages = ["src/deltabot"]
+dev-mode-dirs = ["src"]  # plain .pth editable install (no `editables` dep)
+
+[tool.deltabot]
+milestone = "M1"
+depends_on = []
+pure = true
+critical_modules = ["deltabot.foundation.numbers", "deltabot.foundation.timeutil", "deltabot.foundation.ids"]
+
+[tool.deltabot.gate]
+critical_line_min = 100   # 01 exit gate: 100% line on numbers, timeutil, ids
+line_min = 95
+branch_min = 90
+mutation_min = 90

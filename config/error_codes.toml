@@ -1,0 +1,3 @@
+# Error-code registry (A11). Starts empty. The operator classifies unknown codes here; loaded at startup only.
+# Format:  [codes.<code>]  class = "Transient" | "Rejected" | "Fatal" | ...  note = "..."
+[codes]
