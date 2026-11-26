@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+exchange_tests/results/
+var/
+data/
+.hypothesis/
+reports/gates/*.tmp
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
