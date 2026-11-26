@@ -41,3 +41,32 @@ def test_trials_log_is_append_only_hash_chain(tmp_path):
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     with pytest.raises(TrialLogCorrupt):
         TrialLog(path, git=git).verify()
+
+
+@pytest.mark.unit
+def test_trials_started_row_written_before_run_orphans_counted(tmp_path):
+    from deltabot.research.trials import TrialLog
+
+    log = TrialLog(tmp_path / "t.jsonl", git=FakeGit())
+    base = {"spec_hash": "s" * 64, "dataset_hash": "d" * 64}
+    (r1,) = log.start([{**base, "param_hash": "p1"}])
+    assert log.rows()[-1]["kind"] == "started"  # written before the run does anything
+    log.finish({r1: {"t": 1.0}})
+    (r2,) = log.start([{**base, "param_hash": "p2"}])  # crashes: never finished
+    assert log.orphans() == [r2]
+    assert log.trial_count() == 2
+    log.start([{**base, "param_hash": "p1"}])  # same triple again is not a new trial
+    assert log.trial_count() == 2
+    for r in log.rows():
+        if r["kind"] == "started":
+            assert {"spec_hash", "param_hash", "dataset_hash", "git_sha", "clean_tree"} <= set(r)
+
+
+@pytest.mark.unit
+def test_trials_refuse_dirty_tree(tmp_path):
+    from deltabot.research.trials import DirtyTree, TrialLog
+
+    log = TrialLog(tmp_path / "t.jsonl", git=FakeGit(clean=False))
+    with pytest.raises(DirtyTree):
+        log.start([{"spec_hash": "s", "param_hash": "p", "dataset_hash": "d"}])
+    assert log.rows() == []

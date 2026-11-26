@@ -1,17 +1,17 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-26T19:49Z (hash: see git log) U4 qa.py + named tests (prod manifests partial)
+Last checkpoint: 2026-11-26T19:50Z (hash: see git log) U5 manifest+holdout, U6 trials, U7 prod download (manifests)
 ## Next action
-U5: test_manifest.py (sha stable, holdout open/spent/hash-unchanged) against manifest.py; needs trials.py (U6) for TrialLog — do U5+U6 together.
+U8: download demo series (python -m deltabot.research.download --source demo --start 2026-01-01), then overlap.py + reports/R1_demo_vs_prod.md + test_overlap_report_metrics.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
 - [x] U2 [pre] tests written red: holdout-refuses, trials hash chain, screen hand-worked cost example (CSV), qa-never-mutates
 - [x] U3 `download.py` + `test_download.py` (respx)
 - [x] U4 `qa.py` + `test_qa.py`
-- [ ] U5 `manifest.py` (manifest, sha256, holdout seal/open, HoldoutSpent) + `test_manifest.py`
-- [ ] U6 `trials.py` (hash-chained jsonl, started/finished, dirty-tree refusal) + tests
-- [ ] U7 download production series (8 series × 1h/4h, funding 1h), one checkpoint per series (manifests committed, data not)
+- [x] U5 `manifest.py` (manifest, sha256, holdout seal/open, HoldoutSpent) + `test_manifest.py`
+- [x] U6 `trials.py` (hash-chained jsonl, started/finished, dirty-tree refusal) + tests
+- [x] U7 download production series (8 series × 1h/4h, funding 1h), one checkpoint per series (manifests committed, data not)
 - [ ] U8 download demo series for the overlap; `reports/R1_demo_vs_prod.md` + `test_overlap_report_metrics`
 - [ ] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
 - [ ] U10 `HYPOTHESIS.md` committed (before trial 1)
