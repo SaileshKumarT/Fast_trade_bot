@@ -1,10 +1,23 @@
 {
-  "end": 1795651200,
-  "qa_summary": {},
+  "end": 1779739200,
+  "qa_summary": {
+    "dup_ts": 0,
+    "flagged_rows": 0,
+    "gap_before": 0,
+    "index_divergence": 0,
+    "jump_8sigma": 0,
+    "missing_bars": 0,
+    "missing_first": [],
+    "nan_price": 0,
+    "ohlc_high_violation": 0,
+    "ohlc_low_violation": 0,
+    "rows": 443,
+    "zero_volume": 0
+  },
   "res": "4h",
-  "rows": 1548,
+  "rows": 443,
   "series": "MARK:ETHUSD",
-  "sha256": "dd08c22c934bc0e45c30deb53df18b253f9bdc8331824e95614cd4fae9d5dc79",
+  "sha256": "a1b1b72bdfe19db4b45f2f881544571f9ceda08c39b8c0b1b45a9ba98be5c899",
   "source": "demo",
   "start": 1773374400
 }

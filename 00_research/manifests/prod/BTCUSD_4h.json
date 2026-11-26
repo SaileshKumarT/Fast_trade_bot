@@ -1,10 +1,23 @@
 {
-  "end": 1795651200,
-  "qa_summary": {},
+  "end": 1779739200,
+  "qa_summary": {
+    "dup_ts": 0,
+    "flagged_rows": 208,
+    "gap_before": 0,
+    "index_divergence": 128,
+    "jump_8sigma": 12,
+    "missing_bars": 0,
+    "missing_first": [],
+    "nan_price": 0,
+    "ohlc_high_violation": 0,
+    "ohlc_low_violation": 0,
+    "rows": 5271,
+    "zero_volume": 191
+  },
   "res": "4h",
-  "rows": 6376,
+  "rows": 5271,
   "series": "BTCUSD",
-  "sha256": "3021c7a73f7f04b289782aed1c05ba071bdea91c97c07ed717a6e235ca9d4730",
+  "sha256": "b11978758f36fa6cde4cf171bb1d3d0eb7d7cf4b20c0b68fac0dd50d293fd20d",
   "source": "prod",
   "start": 1703851200
 }

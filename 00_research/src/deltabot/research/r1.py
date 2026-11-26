@@ -90,7 +90,7 @@ def build_r1(cutoff_s: int) -> dict[str, Any]:
 
     r1 = {
         "artifact": "R1", "generated_utc": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "history_source": "production public /v2/history/candles (config/research.toml history_base_url)",
+        "history_source": "production public /v2/history/candles (research config key history_base_url)",
         "holdout": {"cutoff_utc": _iso(cutoff_s), "cutoff_s": cutoff_s, "seal": "00_research/manifests/holdout_seal.json",
                     "files": len(seal.files)},
         "series": series_out, "overlap_1h_in_sample": overlap, "signal_series_decision": decision,

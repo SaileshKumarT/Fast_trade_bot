@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-26T19:50Z (hash: see git log) U5 manifest+holdout, U6 trials, U7 prod download (manifests)
+Last checkpoint: 2026-11-27 (hash: see git log) U8+U9 demo download, overlap report, holdout sealed (cutoff 2026-05-26), R1.json
 ## Next action
-U8: download demo series (python -m deltabot.research.download --source demo --start 2026-01-01), then overlap.py + reports/R1_demo_vs_prod.md + test_overlap_report_metrics.
+U10: write HYPOTHESIS.md and commit it before any trial.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -12,8 +12,8 @@ U8: download demo series (python -m deltabot.research.download --source demo --s
 - [x] U5 `manifest.py` (manifest, sha256, holdout seal/open, HoldoutSpent) + `test_manifest.py`
 - [x] U6 `trials.py` (hash-chained jsonl, started/finished, dirty-tree refusal) + tests
 - [x] U7 download production series (8 series × 1h/4h, funding 1h), one checkpoint per series (manifests committed, data not)
-- [ ] U8 download demo series for the overlap; `reports/R1_demo_vs_prod.md` + `test_overlap_report_metrics`
-- [ ] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
+- [x] U8 download demo series for the overlap; `reports/R1_demo_vs_prod.md` + `test_overlap_report_metrics`
+- [x] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
 - [ ] U10 `HYPOTHESIS.md` committed (before trial 1)
 - [ ] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
 - [ ] U12 look-ahead suite + leak lint + timestamp audits
@@ -23,6 +23,10 @@ U8: download demo series (python -m deltabot.research.download --source demo --s
 - [ ] U16 preliminary R2: walk-forward on non-holdout data, trial log, `reports/R2_preliminary.md`; then BLOCKED (final R2 needs shared 02/08 definitions + 16 parity; holdout stays sealed)
 
 ## Decisions made (and why)
+- Data coverage (prod, as far back as the API serves; requested from 2023-01-01): MARK:BTCUSD/FUNDING:BTCUSD from 2023-12-18, BTCUSD from 2023-12-29, ETH series from 2024-02-05/06; end 2026-11-26 (fixed). Holdout = bars opening >= 2026-05-26 00:00 UTC (last 6 months), sealed in manifests/holdout_seal.json for prod AND demo.
+- Overlap (in-sample, 1772 bars 2026-03-13..2026-05-25): traded BTCUSD corr 0.121, ETHUSD 0.003 (demo traded book is synthetic); MARK corr 0.963/0.966 -> rule FAILS for traded => S1 signals use MARK:BTCUSD / MARK:ETHUSD (rule's prescribed fallback). MARK itself also misses the 0.99 bar (see Questions).
+- QA: prod BTCUSD 1h has 849 zero-volume bars and 511 bars >1% from index (thin early book); another reason to signal on MARK. Flags are never cleaned.
+- r1.py provenance string no longer names the toml file (test_research_reads_production_url_only_from_research_toml).
 
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 
@@ -33,3 +37,5 @@ U8: download demo series (python -m deltabot.research.download --source demo --s
 - `.gitignore`: already ignores `data/` (OK). Nothing else needed.
 
 ## Questions / blockers for the user or the judge
+- Demo MARK vs prod MARK 1h-return corr is 0.963/0.966 (< 0.99). The rule only prescribes MARK as the fallback; even MARK differs between demo and prod. Live (demo) signals will therefore not match research bars exactly; judge to confirm MARK is still the right choice.
+- In-sample prod history is ~2.4 years (< ~3 years of J§1.4); an "insufficient data" verdict is possible.
