@@ -1,11 +1,13 @@
 # Step 01 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (see git log) U7 logging
+Last checkpoint: 2026-11-27 (see git log) U8 test.ps1 + hooks + static 0
 
 ## Next action
-U8: write scripts/test.ps1 (profiles fast/full/chaos/research/gate/live-demo/all, -Step NN; PS 5.1, no &&),
-a pre-commit hook script (scripts/pre-commit.ps1 + .pre-commit-config.yaml or a git hook installer) running the
-fast profile; get `ruff check`, `ruff format --check`, `mypy` (strict) and `lint-imports` to 0 errors.
+U9: write testkit/tests/test_gate.py (red: test_gate_refuses_dirty_tree, test_gate_artifact_has_required_fields,
+test_gate_artifact_records_testkit_self_test_result, pending_fixture/skip-scan tests), then
+testkit/src/deltabot/testkit/gate.py (`python -m deltabot.testkit.gate --step NN`): dirty-tree refusal, ruff,
+mypy, lint-imports, pytest (HYPOTHESIS_PROFILE=gate, junit), coverage json, cosmic-ray hook (filled in U10),
+skip/xfail scan, artifact reports/gates/NN_<UTC>.json. Run steps via injectable runner so self-tests need no tools.
 
 ## Work units
 - [x] U0 plan work units (this file)
@@ -16,7 +18,7 @@ fast profile; get `ruff check`, `ruff format --check`, `mypy` (strict) and `lint
 - [x] U5 clock.py + testkit clocks.py + test_clock.py + testkit self-tests (commit: "U5 clock")
 - [x] U6 config.py + config models + config/*.toml + test_config.py (tests first) (commit: "U6 config")
 - [x] U7 logging_setup.py + test_logging.py (tests first) (commit: "U7 logging")
-- [ ] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0
+- [x] U8 scripts/test.ps1, pre-commit hook script; ruff / mypy --strict / lint-imports at 0 (commit: "U8 tooling")
 - [ ] U9 testkit gate.py skeleton + self-tests (dirty-tree refusal, artifact fields, testkit self-test result)
 - [ ] U10 cosmic-ray smoke + mutation >= 90% on numbers, timeutil, ids
 - [ ] U11 dev_install.ps1 on a clean venv (< 5 min), gate run, artifact reports/gates/01_<UTC>.json
@@ -52,6 +54,13 @@ fast profile; get `ruff check`, `ruff format --check`, `mypy` (strict) and `lint
   (`secrets=`, `extra_handlers=`, `console=`) plus `register_secret`, `redact_text`, `shutdown_logging`; the frozen
   positional signature is unchanged. The leak test was verified to fail with the filter disabled.
 
+- Pre-commit: no `pre-commit` framework (not in constraints). `scripts/pre-commit.ps1` (protected-path check,
+  ruff check + format --check, fast profile) and `scripts/install_hooks.ps1` (writes a sh shim into the COMMON
+  git dir's hooks). NOT installed from this worktree because worktrees share main's .git/hooks; the orchestrator
+  runs install_hooks.ps1 on main (see shared-file requests).
+- test.ps1: fast/full/chaos/research/live-demo/all map to pytest markers over `NN_*/tests` (+ testkit/tests when
+  no -Step); exit code 5 (nothing collected) counts as success; gate delegates to deltabot.testkit.gate.
+
 ## Deviations from CLAUDE.md (each needs a reason; anything large goes under "Questions")
 - Config: URLs and env come only from TOML; `.env` supplies only DELTA_API_KEY / DELTA_API_SECRET (spec says the
   .env holds those two; `.env.example` trimmed accordingly so .env can never redirect the bot to another host).
@@ -59,6 +68,8 @@ fast profile; get `ruff check`, `ruff format --check`, `mypy` (strict) and `lint
 - `config/strategies/s1.toml` is a placeholder (`spec_version = "unfrozen"`) until S1_SPEC.md is frozen (R3, step 14).
 
 ## Requests for shared files (orchestrator merges at the end of the wave)
+- After merging wave 1: run `scripts\install_hooks.ps1` once on main to install the pre-commit hook (01 owns
+  scripts/ but must not touch main's .git/hooks from a worktree).
 
 ## Questions / blockers for the user or the judge
 - Q1 (judge, G20): `new_run_id = max(last_run_id + 1, now_s)` cannot prevent cid reuse when BOTH happen: (a) run ids
