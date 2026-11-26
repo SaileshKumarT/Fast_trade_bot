@@ -96,7 +96,7 @@ def test_canonical_json_sorted_keys_no_exponent() -> None:
     out = canonical_json(obj)
     assert out == b'{"a":{"y":[1,2],"z":"0.0000001"},"b":["100000",2,"s",null,true]}'
     assert b"E" not in out and b"e+" not in out
-    assert canonical_json({"k": "00e9"}) == b"{\"k\":\"\\u00e9\"}"
+    assert canonical_json({"k": "é"}) == rb'{"k":"é"}'
     # determinism hazards are refused rather than serialised
     for bad in ({"x": 0.1}, {"x": {1, 2}}, {1: "int key"}, {"x": object()}, {"x": Decimal("sNaN")},
                 {"x": Decimal("Infinity")}):
