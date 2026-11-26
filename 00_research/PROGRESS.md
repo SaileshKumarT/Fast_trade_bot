@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (hash: see git log) U10 HYPOTHESIS.md committed before any trial
+Last checkpoint: 2026-11-27 (hash: see git log) U11 screen.py + named tests green
 ## Next action
-U11: screen.py (indicators, signals, CostModel/price_trade matching tests/fixtures/screen_cost_handworked.csv, run_screen) + tests/unit/test_screen.py named tests.
+U12: tests/unit/test_lookahead.py (truncation invariance, shifted signal, random-walk null) + leak lint (AST) + timestamp audits.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -15,7 +15,7 @@ U11: screen.py (indicators, signals, CostModel/price_trade matching tests/fixtur
 - [x] U8 download demo series for the overlap; `reports/R1_demo_vs_prod.md` + `test_overlap_report_metrics`
 - [x] U9 QA reports, holdout seal (last 6 months split), `reports/R1.json`; R1 gate
 - [x] U10 `HYPOTHESIS.md` committed (before trial 1)
-- [ ] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
+- [x] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
 - [ ] U12 look-ahead suite + leak lint + timestamp audits
 - [ ] U13 `S1_SPEC.md` frozen + `test_spec.py` + `reports/R3.json` (R3 gate)
 - [ ] U14 `walkforward.py` + `test_walkforward.py`
@@ -23,6 +23,9 @@ U11: screen.py (indicators, signals, CostModel/price_trade matching tests/fixtur
 - [ ] U16 preliminary R2: walk-forward on non-holdout data, trial log, `reports/R2_preliminary.md`; then BLOCKED (final R2 needs shared 02/08 definitions + 16 parity; holdout stays sealed)
 
 ## Decisions made (and why)
+- Funding: charged at each 8h settlement T with entry_time < T <= exit_time, rate = latest FUNDING 1h bar closed by T (bar open T-1h), price = MARK close of that bar. The FUNDING candle value changes exactly at 00/08/16 UTC; whether it is the rate settled at T or the next one is [VERIFY] (see Questions).
+- Stop exit time = bar open on a gap (funding at that instant charged, pessimistic), else open+1s. Signal exits are decided at the bar close and filled at the next open; no entry decision while a position is open (flat-only entries).
+- Sizing uses fixed research equity $10,000 at 0.75% risk (non-compounding) so R is not distorted by floor rounding; per-trade R = net / (contracts*cv*2.5*ATR).
 - Grid pre-registered in HYPOTHESIS.md: N {24,48,96} x trail k {2.5,3.0,3.5} = 9 variants (2 params, within the <=3x3 cap) to keep N small for the DSR.
 - Fills are priced on MARK bars too (prod traded book is thin/divergent; demo traded book is synthetic).
 - Data coverage (prod, as far back as the API serves; requested from 2023-01-01): MARK:BTCUSD/FUNDING:BTCUSD from 2023-12-18, BTCUSD from 2023-12-29, ETH series from 2024-02-05/06; end 2026-11-26 (fixed). Holdout = bars opening >= 2026-05-26 00:00 UTC (last 6 months), sealed in manifests/holdout_seal.json for prod AND demo.
