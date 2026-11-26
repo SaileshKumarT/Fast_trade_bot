@@ -34,7 +34,9 @@ To meet the deadline, the project switched at 01:52 IST to a **fast-track bot** 
 
 ## Hygiene
 
-- [ ] Remove the home IPs from `DELTA_DEMO_BOT_REFERENCE.md` (lines 80, 1508, 1538) before adding any git remote.
+- [x] (done 2026-11-27) Home IPs in `DELTA_DEMO_BOT_REFERENCE.md` were replaced with RFC 5737 documentation addresses, and `main`'s history was rewritten before the first push.
+- [ ] That history rewrite changed every commit hash. `00_research`'s trial-log provenance test (`git merge-base --is-ancestor <old hash> ...`) now fails: map the old hashes from branch `step/00_research` (local only) to the new ones, or re-anchor the trial log.
+- [ ] `01_foundation`'s repo-wide lint `test_real_sleeper_only_module_calling_asyncio_sleep` flags direct clock calls in `00_research` and the `20_fastbot` prototype. Scope the lint to the full-architecture packages, or port fastbot to `Clock`/`Sleeper`.
 - [ ] Merge 00_research's shared-file requests (constraints, `dev_install`, import-linter contract, markers).
 
 ## Found while running on demo (2026-11-27)
