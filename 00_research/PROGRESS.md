@@ -1,8 +1,8 @@
 # Step 00 progress
 Status: IN_PROGRESS
-Last checkpoint: 2026-11-27 (hash: see git log) U13 S1_SPEC.md v1.0.0 frozen, R3.json (spec_hash 4a05a047...)
+Last checkpoint: 2026-11-27 (hash: see git log) U14 walkforward.py + named tests
 ## Next action
-U14: walkforward.py (quarter-anchored 12m/3m windows, 9-variant grid, select on train-closed trades only, loader logs select/evaluate ranges, trials.jsonl rows) + tests/unit/test_walkforward.py.
+U15: stats.py (t-stat, bootstrap CI, Sharpe/daily, MDD, DSR, Holm/Bonferroni, PBO-CSCV 16, block bootstrap shuffled-time, pipeline FPR/power) + tests/stat/test_stats.py (stat marker) + unit tests for dsr/pbo reporting.
 
 ## Work units
 - [x] U1 skeleton: pyproject, venv, conftest (markers), `config/research.toml`, `config.py` + its test
@@ -18,11 +18,12 @@ U14: walkforward.py (quarter-anchored 12m/3m windows, 9-variant grid, select on 
 - [x] U11 `screen.py` indicators + signals + cost model; `test_screen.py`
 - [x] U12 look-ahead suite + leak lint + timestamp audits
 - [x] U13 `S1_SPEC.md` frozen + `test_spec.py` + `reports/R3.json` (R3 gate)
-- [ ] U14 `walkforward.py` + `test_walkforward.py`
+- [x] U14 `walkforward.py` + `test_walkforward.py`
 - [ ] U15 `stats.py` (t, bootstrap, DSR, Holm, PBO/CSCV, block bootstrap) + stat tests (FPR, power, shuffled)
 - [ ] U16 preliminary R2: walk-forward on non-holdout data, trial log, `reports/R2_preliminary.md`; then BLOCKED (final R2 needs shared 02/08 definitions + 16 parity; holdout stays sealed)
 
 ## Decisions made (and why)
+- Walk-forward OOS = selected variant's trades whose ENTRY is in the test quarter, from one run on all in-sample data (exits may run past the quarter end; no selection uses those rows). Selection (strict mode) re-runs every variant on data truncated at the train end and scores only trades closed before it. 'fast' mode (stat tests) is proven identical to strict in test_selection_never_reads_test_window.
 - R3: S1_SPEC.md v1.0.0 frozen, hash in reports/R3.json. Added S1-R40 cost hurdle as a filter (skip if round-trip taker cost > 0.5 R); implemented in screen before any trial.
 - Funding: charged at each 8h settlement T with entry_time < T <= exit_time, rate = latest FUNDING 1h bar closed by T (bar open T-1h), price = MARK close of that bar. The FUNDING candle value changes exactly at 00/08/16 UTC; whether it is the rate settled at T or the next one is [VERIFY] (see Questions).
 - Stop exit time = bar open on a gap (funding at that instant charged, pessimistic), else open+1s. Signal exits are decided at the bar close and filled at the next open; no entry decision while a position is open (flat-only entries).
